@@ -1,7 +1,13 @@
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:path_provider/path_provider.dart';
 
+import 'package:hisaabmitra/config/database_config.dart';
 import 'package:hisaabmitra/data/currency_options.dart';
 import 'package:hisaabmitra/data/language_options.dart';
 import 'package:hisaabmitra/screens/edit_profile_screen.dart';
@@ -24,6 +30,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _languageCode = 'en';
   bool _budgetAlert = true;
   bool _biometricLock = true;
+  String? _photoPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfilePhoto();
+  }
+
+  Future<void> _loadProfilePhoto() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    String? photoPath;
+    try {
+      final snapshot = await FirebaseDatabase.instanceFor(
+        app: Firebase.app(),
+        databaseURL: realtimeDatabaseUrl,
+      ).ref('users/${user.uid}/photoPath').get();
+      photoPath = snapshot.value?.toString();
+    } catch (error, stackTrace) {
+      debugPrint('Could not load the profile photo path: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+    if (photoPath == null || !File(photoPath).existsSync()) {
+      try {
+        final appDirectory = await getApplicationDocumentsDirectory();
+        final photoDirectory = Directory(
+          '${appDirectory.path}${Platform.pathSeparator}profile_photos',
+        );
+        if (await photoDirectory.exists()) {
+          final photos = await photoDirectory
+              .list()
+              .where(
+                (entity) =>
+                    entity is File &&
+                    entity.uri.pathSegments.last.startsWith(
+                      '${user.uid}_profile.',
+                    ),
+              )
+              .cast<File>()
+              .toList();
+          photos.sort(
+            (first, second) =>
+                second.lastModifiedSync().compareTo(first.lastModifiedSync()),
+          );
+          photoPath = photos.isEmpty ? null : photos.first.path;
+        }
+      } catch (error, stackTrace) {
+        debugPrint('Could not find the locally saved profile photo: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _photoPath = photoPath != null && File(photoPath).existsSync()
+          ? photoPath
+          : null;
+    });
+  }
 
   void _cycleValue(
     String current,
@@ -252,6 +316,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _profileCard(User? user, String name, String email) {
+    final localPhoto = _photoPath;
+    final ImageProvider? photo =
+        localPhoto != null && File(localPhoto).existsSync()
+        ? FileImage(File(localPhoto))
+        : user?.photoURL == null
+        ? null
+        : NetworkImage(user!.photoURL!);
     return Container(
       height: 140,
       padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -274,10 +345,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: CircleAvatar(
                     radius: 30,
                     backgroundColor: const Color(0xFFF1EFFF),
-                    backgroundImage: user?.photoURL == null
-                        ? null
-                        : NetworkImage(user!.photoURL!),
-                    child: user?.photoURL == null
+                    backgroundImage: photo,
+                    child: photo == null
                         ? Text(
                             name.isEmpty ? 'U' : name[0].toUpperCase(),
                             style: const TextStyle(
@@ -331,7 +400,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     builder: (_) => const EditProfileScreen(),
                   ),
                 );
-                if (mounted) setState(() {});
+                if (mounted) {
+                  await _loadProfilePhoto();
+                  setState(() {});
+                }
               },
               icon: const Icon(Icons.edit_outlined, size: 12),
               label: const Text('Edit'),

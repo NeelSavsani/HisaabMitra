@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:hisaabmitra/config/database_config.dart';
 
@@ -21,6 +25,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   DatabaseReference? _profile;
+  String? _photoPath;
+  bool _isPickingPhoto = false;
   bool _isSaving = false;
 
   @override
@@ -41,22 +47,134 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _loadProfile() async {
     try {
       final snapshot = await _profile!.get();
-      if (!mounted || snapshot.value is! Map) return;
-      final data = Map<String, dynamic>.from(snapshot.value as Map);
-      setState(() {
+      if (!mounted) return;
+      if (snapshot.value is Map) {
+        final data = Map<String, dynamic>.from(snapshot.value as Map);
         final name = data['name']?.toString();
-        if (name != null && name.trim().isNotEmpty) {
-          _nameController.text = name;
-        }
         final email = data['email']?.toString();
-        if (email != null && email.trim().isNotEmpty) {
-          _emailController.text = email;
+        final photoPath = data['photoPath']?.toString();
+        setState(() {
+          if (name != null && name.trim().isNotEmpty) {
+            _nameController.text = name;
+          }
+          if (email != null && email.trim().isNotEmpty) {
+            _emailController.text = email;
+          }
+          // Keep this field blank when this account has no saved phone number.
+          _phoneController.text = data['phoneNumber']?.toString() ?? '';
+          if (photoPath != null && File(photoPath).existsSync()) {
+            _photoPath = photoPath;
+          }
+        });
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Could not load the profile from Realtime Database: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+    final localPhoto = await _findLocalProfilePhoto();
+    if (mounted && _photoPath == null && localPhoto != null) {
+      setState(() => _photoPath = localPhoto);
+    }
+  }
+
+  Future<String?> _findLocalProfilePhoto() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    try {
+      final appDirectory = await getApplicationDocumentsDirectory();
+      final photoDirectory = Directory(
+        '${appDirectory.path}${Platform.pathSeparator}profile_photos',
+      );
+      if (!await photoDirectory.exists()) return null;
+      final photos = await photoDirectory
+          .list()
+          .where(
+            (entity) =>
+                entity is File &&
+                entity.uri.pathSegments.last.startsWith('${user.uid}_profile.'),
+          )
+          .cast<File>()
+          .toList();
+      if (photos.isEmpty) return null;
+      photos.sort(
+        (first, second) =>
+            second.lastModifiedSync().compareTo(first.lastModifiedSync()),
+      );
+      return photos.first.path;
+    } catch (error, stackTrace) {
+      debugPrint('Could not find the locally saved profile photo: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return null;
+    }
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    if (_isPickingPhoto) return;
+    setState(() => _isPickingPhoto = true);
+    try {
+      final selectedImage = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 2048,
+        maxHeight: 2048,
+      );
+      if (selectedImage == null || !mounted) return;
+
+      final imageBytes = await selectedImage.readAsBytes();
+      if (imageBytes.length > 5 * 1024 * 1024) {
+        _showMessage('Choose an image smaller than 5 MB.');
+        return;
+      }
+
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null || _profile == null) {
+        _showMessage('Please sign in again to save your profile photo.');
+        return;
+      }
+
+      final appDirectory = await getApplicationDocumentsDirectory();
+      final photoDirectory = Directory(
+        '${appDirectory.path}${Platform.pathSeparator}profile_photos',
+      );
+      await photoDirectory.create(recursive: true);
+      final extensionStart = selectedImage.name.lastIndexOf('.');
+      final extension = extensionStart >= 0
+          ? selectedImage.name.substring(extensionStart).toLowerCase()
+          : '.jpg';
+      final savedFile = File(
+        '${photoDirectory.path}${Platform.pathSeparator}${user.uid}_profile$extension',
+      );
+      await savedFile.writeAsBytes(imageBytes, flush: true);
+
+      final previousPath = _photoPath;
+      if (!mounted) return;
+      setState(() => _photoPath = savedFile.path);
+      try {
+        await _profile!.update({'photoPath': savedFile.path});
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Photo was saved locally but its profile sync failed: $error',
+        );
+        debugPrintStack(stackTrace: stackTrace);
+        _showMessage('Photo saved on this device. Profile sync failed.');
+        return;
+      }
+      if (previousPath != null && previousPath != savedFile.path) {
+        try {
+          final previousFile = File(previousPath);
+          if (await previousFile.exists()) await previousFile.delete();
+        } catch (error, stackTrace) {
+          debugPrint('Could not remove the previous profile photo: $error');
+          debugPrintStack(stackTrace: stackTrace);
         }
-        // Keep this field blank when this account has no saved phone number.
-        _phoneController.text = data['phoneNumber']?.toString() ?? '';
-      });
-    } catch (_) {
-      // Keep the values from Firebase Auth and the phone field empty on failure.
+      }
+      _showMessage('Profile photo saved.');
+    } catch (error, stackTrace) {
+      debugPrint('Could not select or save the profile photo: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) _showMessage('Could not save the selected photo.');
+    } finally {
+      if (mounted) setState(() => _isPickingPhoto = false);
     }
   }
 
@@ -84,6 +202,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             'name': name,
             'email': _emailController.text.trim(),
             'phoneNumber': _phoneController.text.trim(),
+            if (_photoPath != null) 'photoPath': _photoPath,
           });
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -175,10 +294,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               _avatar(user, displayName),
               SizedBox(height: 12),
               TextButton.icon(
-                onPressed: () =>
-                    _showMessage('Profile photo change is not available yet.'),
-                icon: const Icon(Icons.camera_alt_outlined, size: 15, weight: 600,),
-                label: const Text('Change Photo', style: TextStyle(fontWeight: FontWeight.w600),),
+                onPressed: _isPickingPhoto ? null : _pickProfilePhoto,
+                icon: const Icon(
+                  Icons.camera_alt_outlined,
+                  size: 15,
+                  weight: 600,
+                ),
+                label: const Text(
+                  'Change Photo',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF8078F9),
                   padding: EdgeInsets.zero,
@@ -193,7 +318,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               SizedBox(height: 3),
               const Text(
                 'PNG, JPG up to 5 MB',
-                style: TextStyle(fontSize: 14, color: Color(0xFF777777), ),
+                style: TextStyle(fontSize: 14, color: Color(0xFF777777)),
               ),
               const SizedBox(height: 28),
               Container(
@@ -262,60 +387,80 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Widget _avatar(User? user, String name) {
+    final photoPath = _photoPath;
+    final ImageProvider? photo =
+        photoPath != null && File(photoPath).existsSync()
+        ? FileImage(File(photoPath))
+        : user?.photoURL == null
+        ? null
+        : NetworkImage(user!.photoURL!);
     return SizedBox(
       width: 92,
       height: 92,
-      child: Stack(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: _accent,
-            ),
-            child: CircleAvatar(
-              radius: 44,
-              backgroundColor: const Color(0xFFF1EFFF),
-              backgroundImage: user?.photoURL == null
-                  ? null
-                  : NetworkImage(user!.photoURL!),
-              child: user?.photoURL == null
-                  ? Text(
-                      name.isEmpty ? 'U' : name[0].toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF8078F9),
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              width: 33,
-              height: 33,
+      child: GestureDetector(
+        onTap: _isPickingPhoto ? null : _pickProfilePhoto,
+        child: Stack(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(2),
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFF8078F9),
+                color: _accent,
               ),
-              child: const Icon(
-                Icons.camera_alt_outlined,
-                color: Colors.white,
-                size: 13,
+              child: CircleAvatar(
+                radius: 44,
+                backgroundColor: const Color(0xFFF1EFFF),
+                backgroundImage: photo,
+                child: photo == null
+                    ? Text(
+                        name.isEmpty ? 'U' : name[0].toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 40,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF8078F9),
+                        ),
+                      )
+                    : null,
               ),
             ),
-          ),
-        ],
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: 33,
+                height: 33,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF8078F9),
+                ),
+                child: _isPickingPhoto
+                    ? const Padding(
+                        padding: EdgeInsets.all(9),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.camera_alt_outlined,
+                        color: Colors.white,
+                        size: 13,
+                      ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _fieldLabel(String label) => Text(
     label,
-    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF3F3F3F)),
+    style: const TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: Color(0xFF3F3F3F),
+    ),
   );
 
   Widget _profileField({
@@ -333,7 +478,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       style: const TextStyle(fontSize: 14, color: Color(0xFF333333)),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(fontSize: 10, color: Color(0xFF999999)),
+        hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF999999)),
         prefixIcon: Icon(icon, size: 20, color: const Color(0xFF494323)),
         prefixIconConstraints: const BoxConstraints(minWidth: 30),
         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
