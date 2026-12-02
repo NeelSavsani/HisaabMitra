@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:hisaabmitra/data/currency_options.dart';
+import 'package:hisaabmitra/data/language_options.dart';
 import 'package:hisaabmitra/screens/welcome_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String _currencyCode = 'INR';
   String _budgetCycle = '1st of month';
-  String _language = 'English (IN)';
+  String _languageCode = 'en';
   bool _budgetAlert = true;
   bool _biometricLock = true;
 
@@ -52,6 +53,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _chooseLanguage() async {
+    final language = await showModalBottomSheet<LanguageOption>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black26,
+      builder: (_) => _LanguagePickerSheet(selectedCode: _languageCode),
+    );
+    if (language != null && mounted) {
+      setState(() => _languageCode = language.shortName);
+    }
+  }
+
   Future<void> _logOut() async {
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
@@ -70,6 +85,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final email = user?.email ?? '';
     final selectedCurrency = currencyOptions.firstWhere(
       (item) => item.code == _currencyCode,
+    );
+    final selectedLanguage = languageOptions.firstWhere(
+      (item) => item.shortName == _languageCode,
     );
 
     return Scaffold(
@@ -122,11 +140,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _SettingRow(
                     icon: Icons.language_rounded,
                     title: 'App Language',
-                    value: _language,
-                    onTap: () => _cycleValue(_language, const [
-                      'English (IN)',
-                      'हिन्दी (IN)',
-                    ], (value) => _language = value),
+                    value:
+                        '${selectedLanguage.fullName} (${selectedLanguage.shortName.toUpperCase()})',
+                    onTap: _chooseLanguage,
                   ),
                 ],
               ),
@@ -771,6 +787,203 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
                                           const SizedBox(height: 2),
                                           Text(
                                             currency.code,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF343434),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (isSelected)
+                                      const Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 18,
+                                        color: Color(0xFF454545),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LanguagePickerSheet extends StatefulWidget {
+  const _LanguagePickerSheet({required this.selectedCode});
+
+  final String selectedCode;
+
+  @override
+  State<_LanguagePickerSheet> createState() => _LanguagePickerSheetState();
+}
+
+class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  List<LanguageOption> get _languages {
+    final query = _query.trim().toLowerCase();
+    final terms = query.isEmpty
+        ? const <String>[]
+        : query.split(RegExp(r'\s+'));
+    return languageOptions
+        .where((language) => terms.every(language.searchableText.contains))
+        .toList();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final languages = _languages;
+    final availableHeight =
+        (MediaQuery.sizeOf(context).height -
+                MediaQuery.viewInsetsOf(context).bottom)
+            .clamp(0.0, double.infinity)
+            .toDouble();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: availableHeight * .9,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                const SizedBox(height: 20),
+                Container(
+                  width: 36,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFC9C8D2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 9, 20, 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Choose Language',
+                      style: GoogleFonts.chewy(
+                        fontSize: 15,
+                        color: const Color(0xFF151515),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SizedBox(
+                    height: 46,
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Search language or short name',
+                        hintStyle: const TextStyle(
+                          color: Color(0xFF343434),
+                          fontSize: 12,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: Color(0xFF454545),
+                          size: 21,
+                        ),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                              ),
+                        filled: true,
+                        fillColor: const Color(0xFFFAF9F5),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE9E5D9),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF8078F9),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: languages.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'No languages found',
+                            style: TextStyle(color: Color(0xFF777777)),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: languages.length,
+                          separatorBuilder: (_, __) => const Divider(
+                            height: 1,
+                            color: Color(0xFFE9E5D9),
+                          ),
+                          itemBuilder: (context, index) {
+                            final language = languages[index];
+                            final isSelected =
+                                language.shortName == widget.selectedCode;
+                            return InkWell(
+                              onTap: () => Navigator.of(context).pop(language),
+                              child: SizedBox(
+                                height: 54,
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            language.fullName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Color(0xFF151515),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            language.shortName.toUpperCase(),
                                             style: const TextStyle(
                                               fontSize: 11,
                                               color: Color(0xFF343434),
