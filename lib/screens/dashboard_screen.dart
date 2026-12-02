@@ -10,14 +10,15 @@ import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/transaction_screen.dart';
 import 'package:hisaabmitra/screens/transaction_detail_screen.dart';
 import 'package:hisaabmitra/screens/transaction_tile.dart';
+import 'package:hisaabmitra/screens/profile_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   void _openAddExpense(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AddExpenseScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const AddExpenseScreen()));
   }
 
   @override
@@ -26,9 +27,9 @@ class DashboardScreen extends StatelessWidget {
     final profile = user == null
         ? null
         : FirebaseDatabase.instanceFor(
-      app: Firebase.app(),
-      databaseURL: realtimeDatabaseUrl,
-    ).ref('users/${user.uid}');
+            app: Firebase.app(),
+            databaseURL: realtimeDatabaseUrl,
+          ).ref('users/${user.uid}');
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAF3),
@@ -62,150 +63,165 @@ class DashboardScreen extends StatelessWidget {
             transitionsBuilder: (_, __, ___, child) => child,
           ),
         ),
+        onProfileTap: () => Navigator.of(context).push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => const ProfileScreen(),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (_, __, ___, child) => child,
+          ),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
-                children: [
-                  Image.asset(
-                    'assets/images/common_logo.png',
-                    width: 120,
-                    height: 48,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.centerLeft,
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () {},
-                    tooltip: 'Notifications',
-                    constraints: const BoxConstraints.tightFor(
-                      width: 48,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Image.asset(
+                      'assets/images/common_logo.png',
+                      width: 120,
                       height: 48,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.centerLeft,
                     ),
-                    alignment: Alignment.center,
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(Icons.notifications_none_rounded),
-                    color: const Color(0xFF494323),
-                  ),
-                ],
+                    const Spacer(),
+                    IconButton(
+                      onPressed: () {},
+                      tooltip: 'Notifications',
+                      constraints: const BoxConstraints.tightFor(
+                        width: 48,
+                        height: 48,
+                      ),
+                      alignment: Alignment.center,
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.notifications_none_rounded),
+                      color: const Color(0xFF494323),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: profile == null
-                    ? const _WelcomeText(username: 'there')
-                    : StreamBuilder<DatabaseEvent>(
-                  stream: profile.onValue,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: profile == null
+                      ? const _WelcomeText(username: 'there')
+                      : StreamBuilder<DatabaseEvent>(
+                          stream: profile.onValue,
+                          builder: (context, snapshot) {
+                            final data = snapshot.data?.snapshot.value;
+                            final username = data is Map
+                                ? data['name']?.toString()
+                                : null;
+                            return _WelcomeText(
+                              username:
+                                  username == null || username.trim().isEmpty
+                                  ? user?.displayName ?? 'there'
+                                  : username,
+                            );
+                          },
+                        ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                child: StreamBuilder<DatabaseEvent>(
+                  stream: profile?.child('transactions').onValue,
                   builder: (context, snapshot) {
-                    final data = snapshot.data?.snapshot.value;
-                    final username = data is Map
-                        ? data['name']?.toString()
-                        : null;
-                    return _WelcomeText(
-                      username:
-                      username == null || username.trim().isEmpty
-                          ? user?.displayName ?? 'there'
-                          : username,
+                    final totals = _monthlyTotals(
+                      snapshot.data?.snapshot.value,
+                    );
+                    return _MonthlyBalanceCard(
+                      income: totals.income,
+                      expense: totals.expense,
                     );
                   },
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: StreamBuilder<DatabaseEvent>(
-                stream: profile?.child('transactions').onValue,
-                builder: (context, snapshot) {
-                  final totals = _monthlyTotals(snapshot.data?.snapshot.value);
-                  return _MonthlyBalanceCard(
-                    income: totals.income,
-                    expense: totals.expense,
-                  );
-                },
-              ),
-            ),
-            // Quick actions for the dashboard's main money-management tasks.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Quick Action',
-                    style: GoogleFonts.chewy(fontSize: 20),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: _QuickActionButton(
-                          label: 'Add Expense',
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black,
+              // Quick actions for the dashboard's main money-management tasks.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Quick Action',
+                      style: GoogleFonts.chewy(fontSize: 20),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: _QuickActionButton(
+                            label: 'Add Expense',
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black,
+                            ),
+                            icon: Icons.add,
+                            backgroundColor: Color(0xFFFFDD32),
+                            iconColor: Color(0xFF494323),
+                            onTap: () => _openAddExpense(context),
                           ),
-                          icon: Icons.add,
-                          backgroundColor: Color(0xFFFFDD32),
-                          iconColor: Color(0xFF494323),
-                          onTap: () => _openAddExpense(context),
                         ),
-                      ),
-                      SizedBox(width: 12,),
-                      Expanded(
-                        flex: 2,
-                        child: _QuickActionButton(
-                          label: 'Categories',
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black,
+                        SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: _QuickActionButton(
+                            label: 'Categories',
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black,
+                            ),
+                            icon: Icons.category_rounded,
+                            backgroundColor: const Color(0xFF8078F9)
+                                .withValues(alpha: 0.3),
+                            iconColor: const Color(0xFF8078F9),
                           ),
-                          icon: Icons.category_rounded,
-                          backgroundColor: const Color(0xFF8078F9).withValues(alpha: 0.3),
-                          iconColor: const Color(0xFF8078F9),
                         ),
-                      ),
-                      SizedBox(width: 12,),
-                      Expanded(
-                        flex: 2,
-                        child: _QuickActionButton(
-                          label: 'Budgets',
-                          labelStyle: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black,
+                        SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: _QuickActionButton(
+                            label: 'Budgets',
+                            labelStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black,
+                            ),
+                            icon: Icons.account_balance_wallet_rounded,
+                            backgroundColor: const Color(0xFFF6BA11)
+                                .withValues(alpha: 0.5),
+                            iconColor: Colors.black,
                           ),
-                          icon: Icons.account_balance_wallet_rounded,
-                          backgroundColor: const Color(0xFFF6BA11).withValues(alpha: 0.5),
-                          iconColor: Colors.black,
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            // Monthly budget summary with progress and remaining amount.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-              child: _MonthlyBudgetCard(profile: profile),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-              child: _RecentTransactionsSection(
-                transactions: profile?.child('transactions'),
-                userId: user?.uid,
+              // Monthly budget summary with progress and remaining amount.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                child: _MonthlyBudgetCard(profile: profile),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                child: _RecentTransactionsSection(
+                  transactions: profile?.child('transactions'),
+                  userId: user?.uid,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -242,8 +258,7 @@ class _RecentTransactionsSection extends StatelessWidget {
         final colorOrder = [...records]
           ..sort((a, b) => a['id'].toString().compareTo(b['id'].toString()));
         if (colorOrder.isNotEmpty) {
-          final randomStart =
-              colorOrder.first['id'].toString().hashCode % 3;
+          final randomStart = colorOrder.first['id'].toString().hashCode % 3;
           for (var index = 0; index < colorOrder.length; index++) {
             colorOrder[index]['colorIndex'] = (randomStart + index) % 3;
           }
@@ -291,7 +306,8 @@ class _RecentTransactionsSection extends StatelessWidget {
             else
               ...records.take(4).map((record) {
                 final type = record['type'].toString().toLowerCase();
-                final amount = double.tryParse(record['amount'].toString()) ?? 0;
+                final amount =
+                    double.tryParse(record['amount'].toString()) ?? 0;
                 final timestamp =
                     int.tryParse(record['createdAt']?.toString() ?? '') ?? 0;
                 final title = record['title']?.toString().trim();
@@ -432,7 +448,12 @@ class _MonthlyBalanceCard extends StatelessWidget {
 }
 
 class _MonthlyAmount extends StatelessWidget {
-  const _MonthlyAmount({required this.label, required this.amount, required TextStyle labelStyle, required TextStyle amountStyle});
+  const _MonthlyAmount({
+    required this.label,
+    required this.amount,
+    required TextStyle labelStyle,
+    required TextStyle amountStyle,
+  });
 
   final String label;
   final double amount;
@@ -493,8 +514,8 @@ class _MonthlyBudgetCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 border: Border.all(
-                    color: const Color(0xFFE7E3D3).withValues(alpha: 0.5),
-                    width: 2
+                  color: const Color(0xFFE7E3D3).withValues(alpha: 0.5),
+                  width: 2,
                 ),
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -525,10 +546,7 @@ class _MonthlyBudgetCard extends StatelessWidget {
                         child: Container(
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [
-                                Color(0xFFFFDD32),
-                                Color(0xFF8078F9),
-                              ],
+                              colors: [Color(0xFFFFDD32), Color(0xFF8078F9)],
                             ),
                             borderRadius: BorderRadius.all(Radius.circular(20)),
                           ),
@@ -609,7 +627,7 @@ String _formatRupees(double amount) {
     var leading = digits.substring(0, digits.length - 3);
     leading = leading.replaceAllMapped(
       RegExp(r'\B(?=(\d{2})+(?!\d))'),
-          (_) => ',',
+      (_) => ',',
     );
     grouped = '$leading,$lastThree';
   }

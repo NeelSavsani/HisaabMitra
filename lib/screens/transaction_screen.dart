@@ -9,6 +9,7 @@ import 'package:hisaabmitra/screens/add_expense.dart';
 import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/transaction_detail_screen.dart';
 import 'package:hisaabmitra/screens/transaction_tile.dart';
+import 'package:hisaabmitra/screens/profile_screen.dart';
 
 class TransactionScreen extends StatefulWidget {
   const TransactionScreen({super.key});
@@ -41,7 +42,11 @@ class _TransactionScreenState extends State<TransactionScreen> {
     }
 
     final labels = switch (type) {
-      _ExpenseFilterType.date => const ['This Month', 'Last 30 days', 'Last 90 days'],
+      _ExpenseFilterType.date => const [
+        'This Month',
+        'Last 30 days',
+        'Last 90 days',
+      ],
       _ExpenseFilterType.status => const ['Expense', 'Income'],
       _ExpenseFilterType.amount => const [
         'Up to ₹200',
@@ -81,7 +86,8 @@ class _TransactionScreenState extends State<TransactionScreen> {
     return transactions.where((transaction) {
       final date = transaction.date;
       final dateFilter = _selectedFilters[_ExpenseFilterType.date];
-      if (dateFilter == 0 && (date.year != now.year || date.month != now.month)) {
+      if (dateFilter == 0 &&
+          (date.year != now.year || date.month != now.month)) {
         return false;
       }
       if (dateFilter == 1 &&
@@ -114,7 +120,13 @@ class _TransactionScreenState extends State<TransactionScreen> {
       final paymentFilter = _selectedFilters[_ExpenseFilterType.paymentMode];
       if (paymentFilter != null &&
           transaction.paymentMode.toLowerCase() !=
-              const ['upi', 'cash', 'card', 'net banking', 'other'][paymentFilter]) {
+              const [
+                'upi',
+                'cash',
+                'card',
+                'net banking',
+                'other',
+              ][paymentFilter]) {
         return false;
       }
 
@@ -227,9 +239,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
   }
 
   void _openAddExpense(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AddExpenseScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const AddExpenseScreen()));
   }
 
   @override
@@ -258,6 +270,14 @@ class _TransactionScreenState extends State<TransactionScreen> {
       bottomNavigationBar: BottomMenuBar(
         selectedTab: BottomMenuTab.transactions,
         onHomeTap: () => Navigator.of(context).pop(),
+        onProfileTap: () => Navigator.of(context).push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => const ProfileScreen(),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (_, __, ___, child) => child,
+          ),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -297,8 +317,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   ),
                   child: TextField(
                     textInputAction: TextInputAction.search,
-                    onChanged: (value) =>
-                        setState(() => _searchQuery = value.trim().toLowerCase()),
+                    onChanged: (value) => setState(
+                      () => _searchQuery = value.trim().toLowerCase(),
+                    ),
                     decoration: InputDecoration(
                       hintText: 'Search Transactions',
                       prefixIcon: Icon(Icons.search, color: Colors.black),
@@ -343,7 +364,8 @@ List<_ExpenseTransaction> _readExpenseTransactions(Object? value) {
     final amount = double.tryParse(data['amount']?.toString() ?? '');
     final timestamp = int.tryParse(data['createdAt']?.toString() ?? '');
     final type = data['type']?.toString().toLowerCase();
-    if (amount == null || timestamp == null ||
+    if (amount == null ||
+        timestamp == null ||
         (type != 'expense' && type != 'income')) {
       continue;
     }
@@ -377,11 +399,27 @@ List<_ExpenseTransaction> _readExpenseTransactions(Object? value) {
 
 String _expenseGroupLabel(DateTime date) {
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   const weekdays = [
-    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
   ];
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
@@ -585,9 +623,17 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-              _buildDateRangeRow(const ['All Time', 'This Month', 'Last Month']),
+              _buildDateRangeRow(const [
+                'All Time',
+                'This Month',
+                'Last Month',
+              ]),
               const SizedBox(height: 10),
-              _buildDateRangeRow(const ['Last 3 Months', 'This Year', 'Custom']),
+              _buildDateRangeRow(const [
+                'Last 3 Months',
+                'This Year',
+                'Custom',
+              ]),
               const SizedBox(height: 16),
               const Align(
                 alignment: Alignment.centerLeft,
@@ -776,9 +822,7 @@ Future<int?> _showExpenseFilterDialog(
       final slide = Tween<Offset>(
         begin: const Offset(0, 1),
         end: Offset.zero,
-      ).animate(
-        CurvedAnimation(parent: animation, curve: Curves.linear),
-      );
+      ).animate(CurvedAnimation(parent: animation, curve: Curves.linear));
       return SlideTransition(position: slide, child: child);
     },
   );
@@ -1018,4 +1062,3 @@ class _ExpenseFilterDialogState extends State<_ExpenseFilterDialog> {
     );
   }
 }
-
