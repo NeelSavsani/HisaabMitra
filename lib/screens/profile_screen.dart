@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import 'package:hisaabmitra/data/currency_options.dart';
 import 'package:hisaabmitra/screens/welcome_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -15,7 +17,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const _border = Color(0xFFE9E5D9);
   static const _muted = Color(0xFFA1A1A1);
 
-  String _currency = '₹ INR';
+  String _currencyCode = 'INR';
   String _budgetCycle = '1st of month';
   String _language = 'English (IN)';
   bool _budgetAlert = true;
@@ -36,6 +38,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _chooseCurrency() async {
+    final currency = await showModalBottomSheet<CurrencyOption>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black26,
+      builder: (_) => _CurrencyPickerSheet(selectedCode: _currencyCode),
+    );
+    if (currency != null && mounted) {
+      setState(() => _currencyCode = currency.code);
+    }
+  }
+
   Future<void> _logOut() async {
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
@@ -52,6 +68,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ? user!.displayName!.trim()
         : (user?.email?.split('@').first ?? 'User');
     final email = user?.email ?? '';
+    final selectedCurrency = currencyOptions.firstWhere(
+      (item) => item.code == _currencyCode,
+    );
 
     return Scaffold(
       backgroundColor: _background,
@@ -84,12 +103,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     icon: Icons.currency_rupee_rounded,
                     title: 'Default Currency',
                     subtitle: 'Applied across hisaab entries & tabs',
-                    value: _currency,
-                    onTap: () => _cycleValue(_currency, const [
-                      '₹ INR',
-                      '\$ USD',
-                      '€ EUR',
-                    ], (value) => _currency = value),
+                    value: selectedCurrency.symbol == selectedCurrency.code
+                        ? selectedCurrency.code
+                        : '${selectedCurrency.symbol} ${selectedCurrency.code}',
+                    onTap: _chooseCurrency,
                   ),
                   _SettingRow(
                     icon: Icons.calendar_month_outlined,
@@ -203,7 +220,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       borderRadius: BorderRadius.circular(17),
                     ),
                     backgroundColor: Colors.white,
-                    textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -526,4 +546,257 @@ class _Toggle extends StatelessWidget {
     trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
+}
+
+class _CurrencyPickerSheet extends StatefulWidget {
+  const _CurrencyPickerSheet({required this.selectedCode});
+
+  final String selectedCode;
+
+  @override
+  State<_CurrencyPickerSheet> createState() => _CurrencyPickerSheetState();
+}
+
+class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
+  static const _featuredCodes = [
+    'INR',
+    'USD',
+    'EUR',
+    'GBP',
+    'JPY',
+    'CNY',
+    'CHF',
+    'KRW',
+    'RUB',
+    'SAR',
+    'ZAR',
+  ];
+
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  List<CurrencyOption> get _currencies {
+    final query = _query.trim().toLowerCase();
+    final terms = query.isEmpty
+        ? const <String>[]
+        : query.split(RegExp(r'\s+'));
+    final results = currencyOptions.where((currency) {
+      final searchable = currency.searchableText;
+      return terms.every(searchable.contains);
+    }).toList();
+
+    results.sort((a, b) {
+      if (a.code == widget.selectedCode) return -1;
+      if (b.code == widget.selectedCode) return 1;
+      final rankA = _featuredCodes.indexOf(a.code);
+      final rankB = _featuredCodes.indexOf(b.code);
+      final normalizedA = rankA < 0 ? _featuredCodes.length : rankA;
+      final normalizedB = rankB < 0 ? _featuredCodes.length : rankB;
+      final priority = normalizedA.compareTo(normalizedB);
+      return priority != 0 ? priority : a.name.compareTo(b.name);
+    });
+    return results;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currencies = _currencies;
+    final availableHeight =
+        (MediaQuery.sizeOf(context).height -
+                MediaQuery.viewInsetsOf(context).bottom)
+            .clamp(0.0, double.infinity)
+            .toDouble();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: availableHeight * .9,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                const SizedBox(height: 20),
+                Container(
+                  width: 36,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFC9C8D2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 9, 20, 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Choose Currency',
+                      style: GoogleFonts.chewy(
+                        fontSize: 15,
+                        color: const Color(0xFF151515),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SizedBox(
+                    height: 46,
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Search currency or country code',
+                        hintStyle: const TextStyle(
+                          color: Color(0xFF343434),
+                          fontSize: 12,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: Color(0xFF454545),
+                          size: 21,
+                        ),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                              ),
+                        filled: true,
+                        fillColor: const Color(0xFFFAF9F5),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE9E5D9),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF8078F9),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: currencies.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'No currencies found',
+                            style: TextStyle(color: Color(0xFF777777)),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: currencies.length,
+                          separatorBuilder: (_, __) => const Divider(
+                            height: 1,
+                            color: Color(0xFFE9E5D9),
+                          ),
+                          itemBuilder: (context, index) {
+                            final currency = currencies[index];
+                            final isSelected =
+                                currency.code == widget.selectedCode;
+                            return InkWell(
+                              onTap: () => Navigator.of(context).pop(currency),
+                              child: SizedBox(
+                                height: 54,
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFAF9F5),
+                                        border: Border.all(
+                                          color: const Color(0xFFE9E5D9),
+                                        ),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(4),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            currency.symbol,
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              color: Color(0xFF414141),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            currency.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Color(0xFF151515),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            currency.code,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF343434),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (isSelected)
+                                      const Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 18,
+                                        color: Color(0xFF454545),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
