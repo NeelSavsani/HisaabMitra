@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:hisaabmitra/data/currency_options.dart';
 import 'package:hisaabmitra/data/language_options.dart';
+import 'package:hisaabmitra/screens/edit_profile_screen.dart';
 import 'package:hisaabmitra/screens/welcome_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -324,7 +325,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             top: 10,
             right: 0,
             child: OutlinedButton.icon(
-              onPressed: () => _showMessage('Profile editing coming soon.'),
+              onPressed: () async {
+                await Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => const EditProfileScreen(),
+                  ),
+                );
+                if (mounted) setState(() {});
+              },
               icon: const Icon(Icons.edit_outlined, size: 12),
               label: const Text('Edit'),
               style: OutlinedButton.styleFrom(

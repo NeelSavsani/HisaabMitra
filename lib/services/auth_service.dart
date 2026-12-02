@@ -35,12 +35,19 @@ class AuthService {
   Future<void> ensureProfile(User user) async {
     final profile = _database.ref('users/${user.uid}');
     final snapshot = await profile.get();
-    if (snapshot.exists) return;
+    if (snapshot.exists) {
+      final value = snapshot.value;
+      if (value is Map && value['phoneNumber'] == null) {
+        await profile.update({'phoneNumber': ''});
+      }
+      return;
+    }
 
     await profile.set({
       'uid': user.uid,
       'name': user.displayName ?? 'User',
       'email': user.email,
+      'phoneNumber': '',
       'createdAt': ServerValue.timestamp,
     });
   }
@@ -67,6 +74,7 @@ class AuthService {
       'uid': user.uid,
       'name': name.trim(),
       'email': user.email,
+      'phoneNumber': '',
       'createdAt': ServerValue.timestamp,
     });
     return credential;
