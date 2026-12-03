@@ -292,7 +292,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                       'Transactions',
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w700
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const Spacer(),
@@ -561,6 +561,38 @@ class _DownloadDialogState extends State<_DownloadDialog> {
   static const Color _primaryColor = Color(0xFF8078F9);
   String _selectedDateRange = 'All Time';
   String _selectedFormat = '';
+  DateTime? _customStartDate;
+  DateTime? _customEndDate;
+
+  Future<void> _openCustomDateRange() async {
+    final selection = await showGeneralDialog<_CustomDateRangeSelection>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close custom date range',
+      barrierColor: Colors.black.withValues(alpha: 0.22),
+      transitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          _CustomDateRangeDialog(
+            initialFormat: _selectedFormat,
+            initialStartDate: _customStartDate,
+            initialEndDate: _customEndDate,
+          ),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final slide = Tween<Offset>(
+          begin: const Offset(0, 1),
+          end: Offset.zero,
+        ).animate(CurvedAnimation(parent: animation, curve: Curves.linear));
+        return SlideTransition(position: slide, child: child);
+      },
+    );
+    if (selection == null || !mounted) return;
+    setState(() {
+      _selectedDateRange = 'Custom';
+      _selectedFormat = selection.format;
+      _customStartDate = selection.startDate;
+      _customEndDate = selection.endDate;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -698,7 +730,9 @@ class _DownloadDialogState extends State<_DownloadDialog> {
             child: _DownloadChoice(
               label: labels[index],
               selected: _selectedDateRange == labels[index],
-              onTap: () => setState(() => _selectedDateRange = labels[index]),
+              onTap: labels[index] == 'Custom'
+                  ? _openCustomDateRange
+                  : () => setState(() => _selectedDateRange = labels[index]),
             ),
           ),
         ],
@@ -707,6 +741,293 @@ class _DownloadDialogState extends State<_DownloadDialog> {
   }
 
   Widget _buildFormatCard({
+    required String label,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+  }) {
+    final format = label == 'PDF' ? 'PDF' : 'Excel';
+    final selected = _selectedFormat == format;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedFormat = format),
+      child: Container(
+        height: 60,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFD8D3EE) : Colors.white,
+          border: Border.all(
+            color: selected ? _primaryColor : Colors.black,
+            width: selected ? 1.5 : 1,
+          ),
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 27),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 9),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomDateRangeSelection {
+  const _CustomDateRangeSelection({
+    required this.startDate,
+    required this.endDate,
+    required this.format,
+  });
+
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final String format;
+}
+
+class _CustomDateRangeDialog extends StatefulWidget {
+  const _CustomDateRangeDialog({
+    required this.initialFormat,
+    this.initialStartDate,
+    this.initialEndDate,
+  });
+
+  final String initialFormat;
+  final DateTime? initialStartDate;
+  final DateTime? initialEndDate;
+
+  @override
+  State<_CustomDateRangeDialog> createState() => _CustomDateRangeDialogState();
+}
+
+class _CustomDateRangeDialogState extends State<_CustomDateRangeDialog> {
+  static const Color _primaryColor = Color(0xFF8078F9);
+  late DateTime? _startDate = widget.initialStartDate;
+  late DateTime? _endDate = widget.initialEndDate;
+  late String _selectedFormat = widget.initialFormat;
+
+  DateTime get _today {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  Future<void> _pickDate({required bool isStartDate}) async {
+    final today = _today;
+    final selected = isStartDate ? _startDate : _endDate;
+    final firstDate = isStartDate
+        ? DateTime(1900)
+        : (_startDate ?? DateTime(1900));
+    final initialDate =
+        selected ?? (isStartDate ? today : (_startDate ?? today));
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: today,
+    );
+    if (pickedDate == null || !mounted) return;
+    setState(() {
+      if (isStartDate) {
+        _startDate = pickedDate;
+        if (_endDate != null && _endDate!.isBefore(pickedDate)) {
+          _endDate = null;
+        }
+      } else {
+        _endDate = pickedDate;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          width: double.infinity,
+          height: 330,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 22),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            children: [
+              SizedBox(
+                height: 40,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Text(
+                      'Custom Date range',
+                      style: GoogleFonts.chewy(
+                        fontSize: 22,
+                        color: _primaryColor,
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: _primaryColor,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.close, size: 22),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: _dateField(
+                      label: 'Start Date',
+                      date: _startDate,
+                      onTap: () => _pickDate(isStartDate: true),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _dateField(
+                      label: 'End Date',
+                      date: _endDate,
+                      onTap: () => _pickDate(isStartDate: false),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 26),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Choose File Format',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _formatCard(
+                      label: 'PDF',
+                      subtitle: 'Easy to read & share',
+                      icon: Icons.picture_as_pdf_rounded,
+                      color: const Color(0xFFE53935),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _formatCard(
+                      label: 'Excel (.xlsx)',
+                      subtitle: 'Easy to analyse',
+                      icon: Icons.grid_on_rounded,
+                      color: const Color(0xFF20A464),
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                height: 40,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(
+                    _CustomDateRangeSelection(
+                      startDate: _startDate,
+                      endDate: _endDate,
+                      format: _selectedFormat,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryColor,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text(
+                    'Download Transaction',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dateField({
+    required String label,
+    required DateTime? date,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(11),
+      child: Container(
+        height: 50,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: Colors.black),
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                date == null
+                    ? label
+                    : MaterialLocalizations.of(context).formatMediumDate(date),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: date == null ? const Color(0xFF888888) : Colors.black,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.calendar_month_outlined, size: 22),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _formatCard({
     required String label,
     required String subtitle,
     required IconData icon,
