@@ -56,11 +56,11 @@ class BottomMenuBar extends StatelessWidget {
                     children: [
                       SizedBox(height: 28),
                       Text(
-                        'Add Expense',
+                        'Add Entries',
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.visible,
-                        style: TextStyle(color: Colors.black54, fontSize: 12),
+                        style: TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -121,7 +121,7 @@ class _BottomMenuItem extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   color: color,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),

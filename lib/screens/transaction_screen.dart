@@ -288,12 +288,12 @@ class _TransactionScreenState extends State<TransactionScreen> {
               children: [
                 Row(
                   children: [
-                    Image.asset(
-                      'assets/images/common_logo.png',
-                      width: 120,
-                      height: 48,
-                      fit: BoxFit.contain,
-                      alignment: Alignment.centerLeft,
+                    Text(
+                      'Transactions',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700
+                      ),
                     ),
                     const Spacer(),
                     IconButton(
@@ -302,9 +302,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
                       style: IconButton.styleFrom(
                         backgroundColor: const Color(0xFF8078F9),
                         foregroundColor: Colors.white,
-                        fixedSize: const Size(40, 40),
+                        fixedSize: const Size(30, 30),
                       ),
-                      icon: const Icon(Icons.download_rounded),
+                      icon: const Icon(Icons.file_download_outlined),
                     ),
                   ],
                 ),

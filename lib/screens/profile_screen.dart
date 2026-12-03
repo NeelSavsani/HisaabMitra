@@ -10,7 +10,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:hisaabmitra/config/database_config.dart';
 import 'package:hisaabmitra/data/currency_options.dart';
 import 'package:hisaabmitra/data/language_options.dart';
+import 'package:hisaabmitra/screens/add_expense.dart';
+import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/edit_profile_screen.dart';
+import 'package:hisaabmitra/screens/transaction_screen.dart';
 import 'package:hisaabmitra/screens/welcome_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -157,6 +160,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: _background,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: Container(
+        width: 72,
+        height: 72,
+        padding: const EdgeInsets.all(5),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+        ),
+        child: FloatingActionButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AddExpenseScreen()),
+          ),
+          tooltip: 'Add Expense',
+          backgroundColor: const Color(0xFF8078F9),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add, size: 32),
+        ),
+      ),
+      bottomNavigationBar: BottomMenuBar(
+        selectedTab: BottomMenuTab.profile,
+        onHomeTap: () =>
+            Navigator.of(context).popUntil((route) => route.isFirst),
+        onTransactionsTap: () => Navigator.of(context).push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => const TransactionScreen(),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (_, __, ___, child) => child,
+          ),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
@@ -165,10 +202,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Row(
                 children: [
-                  _BackButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                  const SizedBox(width: 12),
                   const Text(
                     'Profile',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
@@ -308,6 +341,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
+              const SizedBox(
+                height: 20
+              )
             ],
           ),
         ),
@@ -424,27 +460,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-}
-
-class _BackButton extends StatelessWidget {
-  const _BackButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 38,
-    height: 38,
-    child: IconButton.filledTonal(
-      onPressed: onPressed,
-      icon: const Icon(Icons.arrow_back_rounded, size: 19),
-      style: IconButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF292929),
-        side: const BorderSide(color: Color(0xFFE9E5D9)),
-      ),
-    ),
-  );
 }
 
 class _SectionLabel extends StatelessWidget {
