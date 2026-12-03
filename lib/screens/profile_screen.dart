@@ -15,6 +15,7 @@ import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/edit_profile_screen.dart';
 import 'package:hisaabmitra/screens/transaction_screen.dart';
 import 'package:hisaabmitra/screens/welcome_screen.dart';
+import 'package:hisaabmitra/services/biometric_lock_service.dart';
 import 'package:hisaabmitra/widgets/app_toast.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -33,13 +34,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _budgetCycle = '1st of month';
   String _languageCode = 'en';
   final bool _budgetAlert = false;
-  final bool _biometricLock = false;
+  bool _biometricLock = false;
+  bool _isLoadingBiometricLock = true;
+  bool _isUpdatingBiometricLock = false;
   String? _photoPath;
 
   @override
   void initState() {
     super.initState();
     _loadProfilePhoto();
+    _loadBiometricLock();
+  }
+
+  Future<void> _loadBiometricLock() async {
+    final user = FirebaseAuth.instance.currentUser;
+    var enabled = false;
+    if (user != null) {
+      try {
+        enabled = await BiometricLockService().isEnabled(user.uid);
+      } catch (error, stackTrace) {
+        debugPrint('Could not load the biometric app lock setting: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _biometricLock = enabled;
+      _isLoadingBiometricLock = false;
+    });
+  }
+
+  Future<void> _setBiometricLock(bool enabled) async {
+    if (_isLoadingBiometricLock || _isUpdatingBiometricLock) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _showMessage('Please sign in again to update App Lock.');
+      return;
+    }
+
+    setState(() => _isUpdatingBiometricLock = true);
+    try {
+      final service = BiometricLockService();
+      if (enabled && !await service.hasEnrolledBiometrics()) {
+        _showMessage('Set up fingerprint or face unlock in device settings.');
+        return;
+      }
+
+      final authenticated = await service.authenticate(
+        reason: enabled
+            ? 'Verify your identity to enable App Lock.'
+            : 'Verify your identity to disable App Lock.',
+      );
+      if (!authenticated) {
+        _showMessage('Biometric verification was not successful.');
+        return;
+      }
+
+      await service.setEnabled(user.uid, enabled);
+      if (!mounted) return;
+      setState(() => _biometricLock = enabled);
+      _showMessage(
+        enabled
+            ? 'Biometric App Lock enabled.'
+            : 'Biometric App Lock disabled.',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Could not update the biometric app lock: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _showMessage('Could not update App Lock. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isUpdatingBiometricLock = false);
+    }
   }
 
   Future<void> _loadProfilePhoto() async {
@@ -273,9 +338,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     isLast: true,
                     trailing: _Toggle(
                       value: _biometricLock,
-                      onChanged: (_) => _showMessage('Coming soon.'),
+                      onChanged: _setBiometricLock,
                     ),
-                    onTap: () => _showMessage('Coming soon.'),
+                    onTap: () => _setBiometricLock(!_biometricLock),
                   ),
                 ],
               ),
@@ -328,7 +393,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _logOut,
                   icon: const Icon(Icons.logout_rounded, size: 18, weight: 600),
-                  label: const Text('Log Out', style: TextStyle(fontSize: 14),),
+                  label: const Text('Log Out', style: TextStyle(fontSize: 14)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFFF3150),
                     side: const BorderSide(color: _border),

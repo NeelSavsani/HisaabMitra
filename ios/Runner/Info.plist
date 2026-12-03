@@ -4,6 +4,8 @@
 <dict>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select a profile photo to use in HisaabMitra.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Use Face ID to unlock HisaabMitra when App Lock is enabled.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
