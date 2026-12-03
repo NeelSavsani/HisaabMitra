@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:hisaabmitra/config/database_config.dart';
@@ -10,6 +13,7 @@ import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/transaction_detail_screen.dart';
 import 'package:hisaabmitra/screens/transaction_tile.dart';
 import 'package:hisaabmitra/screens/profile_screen.dart';
+import 'package:hisaabmitra/services/transaction_pdf_exporter.dart';
 
 class TransactionScreen extends StatefulWidget {
   const TransactionScreen({super.key});
@@ -532,14 +536,22 @@ class _ExpenseFilterOption {
 }
 
 Future<void> _showDownloadDialog(BuildContext context) {
+  final user = FirebaseAuth.instance.currentUser;
+  final username = user?.displayName?.trim().isNotEmpty == true
+      ? user!.displayName!.trim()
+      : (user?.email?.split('@').first ?? 'User');
+  final email = user?.email ?? '';
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close download options',
     barrierColor: Colors.black.withValues(alpha: 0.38),
     transitionDuration: const Duration(milliseconds: 300),
-    pageBuilder: (context, animation, secondaryAnimation) =>
-        const _DownloadDialog(),
+    pageBuilder: (context, animation, secondaryAnimation) => _DownloadDialog(
+      userId: user?.uid ?? '',
+      username: username,
+      email: email,
+    ),
     transitionBuilder: (context, animation, secondaryAnimation, child) {
       final slide = Tween<Offset>(
         begin: const Offset(0, 1),
@@ -551,7 +563,15 @@ Future<void> _showDownloadDialog(BuildContext context) {
 }
 
 class _DownloadDialog extends StatefulWidget {
-  const _DownloadDialog();
+  const _DownloadDialog({
+    required this.userId,
+    required this.username,
+    required this.email,
+  });
+
+  final String userId;
+  final String username;
+  final String email;
 
   @override
   State<_DownloadDialog> createState() => _DownloadDialogState();
@@ -559,13 +579,200 @@ class _DownloadDialog extends StatefulWidget {
 
 class _DownloadDialogState extends State<_DownloadDialog> {
   static const Color _primaryColor = Color(0xFF8078F9);
+  static const MethodChannel _downloadChannel = MethodChannel(
+    'hisaabmitra/download',
+  );
   String _selectedDateRange = 'All Time';
-  String _selectedFormat = '';
+  String _selectedFormat = 'PDF';
   DateTime? _customStartDate;
   DateTime? _customEndDate;
+  bool _isDownloading = false;
+  String? _downloadError;
+
+  Future<String?> _download({
+    String? formatOverride,
+    DateTime? startDateOverride,
+    DateTime? endDateOverride,
+    bool useCustomDateRange = false,
+  }) async {
+    final format = formatOverride ?? _selectedFormat;
+    final dateRange = useCustomDateRange ? 'Custom' : _selectedDateRange;
+    final startDate = useCustomDateRange ? startDateOverride : _customStartDate;
+    final endDate = useCustomDateRange ? endDateOverride : _customEndDate;
+
+    if (format != 'PDF') {
+      return 'Choose PDF format to download the statement.';
+    }
+    if (widget.userId.isEmpty) {
+      return 'Please sign in to download your transactions.';
+    }
+    if (dateRange == 'Custom' && (startDate == null || endDate == null)) {
+      return 'Choose both a start date and an end date.';
+    }
+
+    setState(() => _isDownloading = true);
+    try {
+      final database = FirebaseDatabase.instanceFor(
+        app: Firebase.app(),
+        databaseURL: realtimeDatabaseUrl,
+      );
+      final snapshots = await Future.wait<DataSnapshot>([
+        database.ref('users/${widget.userId}').get(),
+        database.ref('users/${widget.userId}/transactions').get(),
+      ]);
+      final profileValue = snapshots[0].value;
+      final profile = profileValue is Map
+          ? Map<String, dynamic>.from(profileValue)
+          : <String, dynamic>{};
+      final username = profile['name']?.toString().trim().isNotEmpty == true
+          ? profile['name'].toString().trim()
+          : widget.username;
+      final email = profile['email']?.toString().trim().isNotEmpty == true
+          ? profile['email'].toString().trim()
+          : widget.email;
+      final allTransactions = _readExpenseTransactions(snapshots[1].value);
+      final range = _downloadRange(
+        DateTime.now(),
+        dateRange,
+        startDate,
+        endDate,
+      );
+      final transactions = allTransactions.where((transaction) {
+        if (range.start != null && transaction.date.isBefore(range.start!)) {
+          return false;
+        }
+        if (range.end != null && !transaction.date.isBefore(range.end!)) {
+          return false;
+        }
+        return true;
+      }).toList()..sort((a, b) => a.date.compareTo(b.date));
+      final period = _reportPeriod(transactions, dateRange, range);
+      final logoData = await rootBundle.load('assets/images/common_logo.png');
+      final bytes = await TransactionPdfExporter().export(
+        logoBytes: logoData.buffer.asUint8List(),
+        regularFontData: await rootBundle.load(
+          'assets/fonts/roboto-regular.ttf',
+        ),
+        boldFontData: await rootBundle.load('assets/fonts/roboto-bold.ttf'),
+        username: username.isEmpty ? 'User' : username,
+        email: email,
+        reportPeriod: period,
+        transactions: transactions
+            .map(
+              (transaction) => PdfTransaction(
+                type: transaction.type,
+                amount: transaction.amount,
+                date: transaction.date,
+                id: transaction.id,
+                category: transaction.category,
+                paymentMode: transaction.paymentMode,
+              ),
+            )
+            .toList(),
+      );
+      final fileName =
+          'HisaabMitra_Transaction_Statement_${DateTime.now().millisecondsSinceEpoch}';
+      const mimeType = 'application/pdf';
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _downloadChannel.invokeMethod<String>('saveTransactionFile', {
+          'bytes': bytes,
+          'fileName': '$fileName.pdf',
+          'mimeType': mimeType,
+        });
+      } else {
+        await FileSaver.instance.saveToDownloads(
+          name: fileName,
+          bytes: bytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+      }
+      if (!mounted) return 'The download was interrupted.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PDF statement saved to Downloads.')),
+      );
+      return null;
+    } catch (error) {
+      debugPrint('Could not export transaction statement: $error');
+      return 'Could not save the PDF file. Please try again.';
+    } finally {
+      if (mounted) setState(() => _isDownloading = false);
+    }
+  }
+
+  ({DateTime? start, DateTime? end}) _downloadRange(
+    DateTime now,
+    String dateRange,
+    DateTime? customStartDate,
+    DateTime? customEndDate,
+  ) {
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+    switch (dateRange) {
+      case 'This Month':
+        return (start: DateTime(now.year, now.month), end: tomorrow);
+      case 'Last Month':
+        return (
+          start: DateTime(now.year, now.month - 1),
+          end: DateTime(now.year, now.month),
+        );
+      case 'Last 3 Months':
+        return (start: DateTime(now.year, now.month - 2), end: tomorrow);
+      case 'This Year':
+        return (start: DateTime(now.year), end: tomorrow);
+      case 'Custom':
+        return (
+          start: customStartDate,
+          end: customEndDate?.add(const Duration(days: 1)),
+        );
+      default:
+        return (start: null, end: null);
+    }
+  }
+
+  String _reportPeriod(
+    List<_ExpenseTransaction> transactions,
+    String dateRange,
+    ({DateTime? start, DateTime? end}) range,
+  ) {
+    if (dateRange == 'All Time') {
+      if (transactions.isEmpty) return 'All Time';
+      final dates = transactions.map((item) => item.date).toList()..sort();
+      return _statementPeriod(dates.first, dates.last);
+    }
+    if (range.start == null || range.end == null) return dateRange;
+    return _statementPeriod(
+      range.start!,
+      range.end!.subtract(const Duration(days: 1)),
+    );
+  }
+
+  String _statementPeriod(DateTime start, DateTime end) {
+    final startLabel =
+        '${start.day.toString().padLeft(2, '0')} ${_monthLabel(start.month)}';
+    final endLabel =
+        '${end.day.toString().padLeft(2, '0')} ${_monthLabel(end.month)}';
+    if (start.year == end.year) return '$startLabel - $endLabel ${end.year}';
+    return '$startLabel ${start.year} - $endLabel ${end.year}';
+  }
+
+  String _monthLabel(int month) => const [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ][month - 1];
 
   Future<void> _openCustomDateRange() async {
-    final selection = await showGeneralDialog<_CustomDateRangeSelection>(
+    final downloaded = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Close custom date range',
@@ -576,6 +783,12 @@ class _DownloadDialogState extends State<_DownloadDialog> {
             initialFormat: _selectedFormat,
             initialStartDate: _customStartDate,
             initialEndDate: _customEndDate,
+            onDownload: (format, startDate, endDate) => _download(
+              formatOverride: format,
+              startDateOverride: startDate,
+              endDateOverride: endDate,
+              useCustomDateRange: true,
+            ),
           ),
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         final slide = Tween<Offset>(
@@ -585,13 +798,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
         return SlideTransition(position: slide, child: child);
       },
     );
-    if (selection == null || !mounted) return;
-    setState(() {
-      _selectedDateRange = 'Custom';
-      _selectedFormat = selection.format;
-      _customStartDate = selection.startDate;
-      _customEndDate = selection.endDate;
-    });
+    if (downloaded == true && mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -685,33 +892,54 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                       color: const Color(0xFFE53935),
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _buildFormatCard(
-                      label: 'Excel (.xlsx)',
-                      subtitle: 'Easy to analyse',
-                      icon: Icons.grid_on_rounded,
-                      color: const Color(0xFF20A464),
-                    ),
-                  ),
                 ],
               ),
+              if (_downloadError != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _downloadError!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.red, fontSize: 11),
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
                 height: 40,
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: _isDownloading
+                      ? null
+                      : () async {
+                          final error = await _download();
+                          if (error == null && context.mounted) {
+                            Navigator.of(context).pop();
+                          } else if (mounted) {
+                            setState(() => _downloadError = error);
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _primaryColor,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: const StadiumBorder(),
                   ),
-                  child: const Text(
-                    'Download Transaction',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                  child: _isDownloading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Download Transaction',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
                 ),
               ),
             ],
@@ -732,7 +960,10 @@ class _DownloadDialogState extends State<_DownloadDialog> {
               selected: _selectedDateRange == labels[index],
               onTap: labels[index] == 'Custom'
                   ? _openCustomDateRange
-                  : () => setState(() => _selectedDateRange = labels[index]),
+                  : () => setState(() {
+                      _selectedDateRange = labels[index];
+                      _downloadError = null;
+                    }),
             ),
           ),
         ],
@@ -746,10 +977,12 @@ class _DownloadDialogState extends State<_DownloadDialog> {
     required IconData icon,
     required Color color,
   }) {
-    final format = label == 'PDF' ? 'PDF' : 'Excel';
-    final selected = _selectedFormat == format;
+    final selected = _selectedFormat == 'PDF';
     return GestureDetector(
-      onTap: () => setState(() => _selectedFormat = format),
+      onTap: () => setState(() {
+        _selectedFormat = 'PDF';
+        _downloadError = null;
+      }),
       child: Container(
         height: 60,
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -795,21 +1028,10 @@ class _DownloadDialogState extends State<_DownloadDialog> {
   }
 }
 
-class _CustomDateRangeSelection {
-  const _CustomDateRangeSelection({
-    required this.startDate,
-    required this.endDate,
-    required this.format,
-  });
-
-  final DateTime? startDate;
-  final DateTime? endDate;
-  final String format;
-}
-
 class _CustomDateRangeDialog extends StatefulWidget {
   const _CustomDateRangeDialog({
     required this.initialFormat,
+    required this.onDownload,
     this.initialStartDate,
     this.initialEndDate,
   });
@@ -817,6 +1039,12 @@ class _CustomDateRangeDialog extends StatefulWidget {
   final String initialFormat;
   final DateTime? initialStartDate;
   final DateTime? initialEndDate;
+  final Future<String?> Function(
+    String format,
+    DateTime? startDate,
+    DateTime? endDate,
+  )
+  onDownload;
 
   @override
   State<_CustomDateRangeDialog> createState() => _CustomDateRangeDialogState();
@@ -827,6 +1055,8 @@ class _CustomDateRangeDialogState extends State<_CustomDateRangeDialog> {
   late DateTime? _startDate = widget.initialStartDate;
   late DateTime? _endDate = widget.initialEndDate;
   late String _selectedFormat = widget.initialFormat;
+  bool _isDownloading = false;
+  String? _downloadError;
 
   DateTime get _today {
     final now = DateTime.now();
@@ -849,6 +1079,7 @@ class _CustomDateRangeDialogState extends State<_CustomDateRangeDialog> {
     );
     if (pickedDate == null || !mounted) return;
     setState(() {
+      _downloadError = null;
       if (isStartDate) {
         _startDate = pickedDate;
         if (_endDate != null && _endDate!.isBefore(pickedDate)) {
@@ -945,39 +1176,65 @@ class _CustomDateRangeDialogState extends State<_CustomDateRangeDialog> {
                       color: const Color(0xFFE53935),
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _formatCard(
-                      label: 'Excel (.xlsx)',
-                      subtitle: 'Easy to analyse',
-                      icon: Icons.grid_on_rounded,
-                      color: const Color(0xFF20A464),
-                    ),
-                  ),
                 ],
               ),
+              if (_downloadError != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _downloadError!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.red, fontSize: 11),
+                  ),
+                ),
+              ],
               const Spacer(),
               SizedBox(
                 width: double.infinity,
                 height: 40,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(
-                    _CustomDateRangeSelection(
-                      startDate: _startDate,
-                      endDate: _endDate,
-                      format: _selectedFormat,
-                    ),
-                  ),
+                  onPressed: _isDownloading
+                      ? null
+                      : () async {
+                          setState(() => _isDownloading = true);
+                          try {
+                            final error = await widget.onDownload(
+                              _selectedFormat,
+                              _startDate,
+                              _endDate,
+                            );
+                            if (error == null && context.mounted) {
+                              Navigator.of(context).pop(true);
+                            } else if (mounted) {
+                              setState(() => _downloadError = error);
+                            }
+                          } finally {
+                            if (mounted) {
+                              setState(() => _isDownloading = false);
+                            }
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _primaryColor,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: const StadiumBorder(),
                   ),
-                  child: const Text(
-                    'Download Transaction',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                  child: _isDownloading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Download Transaction',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
                 ),
               ),
             ],
@@ -1033,10 +1290,12 @@ class _CustomDateRangeDialogState extends State<_CustomDateRangeDialog> {
     required IconData icon,
     required Color color,
   }) {
-    final format = label == 'PDF' ? 'PDF' : 'Excel';
-    final selected = _selectedFormat == format;
+    final selected = _selectedFormat == 'PDF';
     return GestureDetector(
-      onTap: () => setState(() => _selectedFormat = format),
+      onTap: () => setState(() {
+        _selectedFormat = 'PDF';
+        _downloadError = null;
+      }),
       child: Container(
         height: 60,
         padding: const EdgeInsets.symmetric(horizontal: 10),

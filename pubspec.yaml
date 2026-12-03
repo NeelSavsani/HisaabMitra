@@ -42,6 +42,9 @@ dependencies:
   firebase_auth: ^7.0.1
   image_picker: ^1.2.3
   path_provider: ^2.1.6
+  archive: ^4.7.1
+  file_saver: ^0.7.0
+  pdf: ^3.13.1
 
 dev_dependencies:
   flutter_test:
@@ -68,6 +71,8 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/images/
+    - assets/fonts/
+    - assets/templates/Expenses.xlsx
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
