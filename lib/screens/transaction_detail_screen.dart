@@ -6,6 +6,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:hisaabmitra/config/database_config.dart';
 import 'package:hisaabmitra/screens/add_expense.dart';
 import 'package:hisaabmitra/screens/transaction_record_image.dart';
+import 'package:hisaabmitra/widgets/app_toast.dart';
 
 class TransactionDetailScreen extends StatelessWidget {
   const TransactionDetailScreen({
@@ -279,9 +280,7 @@ Future<void> _shareTransactionRecord(
     if (!context.mounted) return;
     final value = snapshot.value;
     if (!snapshot.exists || value is! Map) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Transaction record was not found.')),
-      );
+      AppToast.show(context, 'Transaction record was not found.');
       return;
     }
 
@@ -291,15 +290,11 @@ Future<void> _shareTransactionRecord(
         .invokeMethod<void>('shareTransactionImage', imageBytes);
   } on PlatformException catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message ?? 'Could not share record.')),
-      );
+      AppToast.show(context, error.message ?? 'Could not share record.');
     }
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not create transaction record.')),
-      );
+      AppToast.show(context, 'Could not create transaction record.');
     }
   }
 }

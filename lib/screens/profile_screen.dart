@@ -15,6 +15,7 @@ import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/edit_profile_screen.dart';
 import 'package:hisaabmitra/screens/transaction_screen.dart';
 import 'package:hisaabmitra/screens/welcome_screen.dart';
+import 'package:hisaabmitra/widgets/app_toast.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -31,8 +32,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _currencyCode = 'INR';
   String _budgetCycle = '1st of month';
   String _languageCode = 'en';
-  bool _budgetAlert = true;
-  bool _biometricLock = true;
+  final bool _budgetAlert = false;
+  final bool _biometricLock = false;
   String? _photoPath;
 
   @override
@@ -102,9 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-    );
+    AppToast.show(context, message);
   }
 
   Future<void> _chooseCurrency() async {
@@ -204,7 +203,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   const Text(
                     'Profile',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -256,10 +255,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     isLast: true,
                     trailing: _Toggle(
                       value: _budgetAlert,
-                      onChanged: (value) =>
-                          setState(() => _budgetAlert = value),
+                      onChanged: (_) => _showMessage('Coming soon.'),
                     ),
-                    onTap: () => setState(() => _budgetAlert = !_budgetAlert),
+                    onTap: () => _showMessage('Coming soon.'),
                   ),
                 ],
               ),
@@ -275,11 +273,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     isLast: true,
                     trailing: _Toggle(
                       value: _biometricLock,
-                      onChanged: (value) =>
-                          setState(() => _biometricLock = value),
+                      onChanged: (_) => _showMessage('Coming soon.'),
                     ),
-                    onTap: () =>
-                        setState(() => _biometricLock = !_biometricLock),
+                    onTap: () => _showMessage('Coming soon.'),
                   ),
                 ],
               ),
@@ -304,6 +300,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     isLast: true,
                     onTap: () => _showMessage('Sharing options coming soon.'),
                   ),
+                  _ActionRow(
+                    label: 'Download SamVibhag',
+                    isLast: true,
+                    imageAssetPath: 'assets/images/SamVibhag.png',
+                    onTap: () => _showMessage('Sharing options coming soon.'),
+                  ),
                 ],
               ),
               const SizedBox(height: 17),
@@ -326,7 +328,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _logOut,
                   icon: const Icon(Icons.logout_rounded, size: 18, weight: 600),
-                  label: const Text('Log Out'),
+                  label: const Text('Log Out', style: TextStyle(fontSize: 14),),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFFF3150),
                     side: const BorderSide(color: _border),
@@ -341,9 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-              const SizedBox(
-                height: 20
-              )
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -417,7 +417,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Color(0xFFD0CFCD),
-                          fontSize: 13,
+                          fontSize: 14,
                         ),
                       ),
                     ],
@@ -472,7 +472,7 @@ class _SectionLabel extends StatelessWidget {
     label,
     style: const TextStyle(
       color: Color(0xFFA2A2A2),
-      fontSize: 10,
+      fontSize: 12,
       letterSpacing: 1,
       fontWeight: FontWeight.w700,
     ),
@@ -540,7 +540,7 @@ class _SettingRow extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -552,7 +552,7 @@ class _SettingRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: _ProfileScreenState._muted,
-                      fontSize: 10,
+                      fontSize: 12,
                     ),
                   ),
                 ],
@@ -579,15 +579,17 @@ class _SettingRow extends StatelessWidget {
 
 class _ActionRow extends StatelessWidget {
   const _ActionRow({
-    required this.icon,
+    this.icon,
     required this.label,
     required this.onTap,
+    this.imageAssetPath,
     this.isLast = false,
-  });
+  }) : assert(icon != null || imageAssetPath != null);
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final VoidCallback onTap;
+  final String? imageAssetPath;
   final bool isLast;
 
   @override
@@ -603,12 +605,12 @@ class _ActionRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _IconBox(icon: icon),
+          _IconBox(icon: icon, imageAssetPath: imageAssetPath),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
             ),
           ),
           const Icon(
@@ -623,9 +625,10 @@ class _ActionRow extends StatelessWidget {
 }
 
 class _IconBox extends StatelessWidget {
-  const _IconBox({required this.icon});
+  const _IconBox({this.icon, this.imageAssetPath});
 
-  final IconData icon;
+  final IconData? icon;
+  final String? imageAssetPath;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -636,7 +639,12 @@ class _IconBox extends StatelessWidget {
       border: Border.all(color: const Color(0xFFE9E5D9)),
       borderRadius: BorderRadius.circular(8),
     ),
-    child: Icon(icon, size: 17, color: const Color(0xFF484848)),
+    child: imageAssetPath == null
+        ? Icon(icon!, size: 17, color: const Color(0xFF484848))
+        : Padding(
+            padding: const EdgeInsets.all(2),
+            child: Image.asset(imageAssetPath!, fit: BoxFit.contain),
+          ),
   );
 }
 
@@ -875,7 +883,7 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 14,
                                               color: Color(0xFF151515),
                                             ),
                                           ),
@@ -883,7 +891,7 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
                                           Text(
                                             currency.code,
                                             style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 12,
                                               color: Color(0xFF343434),
                                             ),
                                           ),
@@ -1072,7 +1080,7 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 14,
                                               color: Color(0xFF151515),
                                             ),
                                           ),
@@ -1080,7 +1088,7 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
                                           Text(
                                             language.shortName.toUpperCase(),
                                             style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 13,
                                               color: Color(0xFF343434),
                                             ),
                                           ),

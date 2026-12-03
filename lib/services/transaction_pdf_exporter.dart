@@ -139,14 +139,14 @@ class TransactionPdfExporter {
             children: [
               pw.Text(
                 'Generated on ${_dateLabel(DateTime.now())}',
-                style: const pw.TextStyle(fontSize: 8, color: _muted),
+                style: const pw.TextStyle(fontSize: 10, color: _muted),
               ),
               pw.SizedBox(height: 8),
               pw.Text(
                 'Transaction record',
                 textAlign: pw.TextAlign.right,
                 style: pw.TextStyle(
-                  fontSize: 19,
+                  fontSize: 20,
                   fontWeight: pw.FontWeight.bold,
                   color: _ink,
                 ),
@@ -155,7 +155,7 @@ class TransactionPdfExporter {
               pw.Text(
                 'Report Period: $period',
                 textAlign: pw.TextAlign.right,
-                style: const pw.TextStyle(fontSize: 8, color: _muted),
+                style: const pw.TextStyle(fontSize: 10, color: _muted),
               ),
             ],
           ),
@@ -171,13 +171,13 @@ class TransactionPdfExporter {
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            _plainText('Username', size: 10, color: PdfColors.black),
+            _plainText('Username', size: 12, color: PdfColors.black),
             pw.SizedBox(height: 3),
             pw.Text(
               username.toUpperCase(),
               maxLines: 1,
               style: pw.TextStyle(
-                fontSize: 11,
+                fontSize: 14,
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.black,
               ),
@@ -190,14 +190,14 @@ class TransactionPdfExporter {
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.end,
           children: [
-            _plainText('Email ID', size: 10, color: PdfColors.black),
+            _plainText('Email ID', size: 12, color: PdfColors.black),
             pw.SizedBox(height: 3),
             pw.Text(
               email,
               textAlign: pw.TextAlign.right,
               maxLines: 1,
               style: pw.TextStyle(
-                fontSize: 11,
+                fontSize: 14,
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.black,
               ),
@@ -211,7 +211,7 @@ class TransactionPdfExporter {
   pw.Widget _sectionHeading(String title) => pw.Text(
     title,
     style: pw.TextStyle(
-      fontSize: 21,
+      fontSize: 22,
       fontWeight: pw.FontWeight.bold,
       color: _ink,
     ),
@@ -266,13 +266,13 @@ class TransactionPdfExporter {
       children: [
         pw.Text(
           '$count',
-          style: const pw.TextStyle(fontSize: 19, color: PdfColors.grey900),
+          style: const pw.TextStyle(fontSize: 20, color: PdfColors.grey900),
         ),
         pw.SizedBox(height: 2),
         pw.Text(
           label,
           maxLines: 1,
-          style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey900),
+          style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey900),
         ),
       ],
     ),
@@ -315,7 +315,7 @@ class TransactionPdfExporter {
       cellPadding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 10),
       headerAlignment: pw.Alignment.center,
       headerStyle: pw.TextStyle(
-        fontSize: 8,
+        fontSize: 14,
         fontWeight: pw.FontWeight.bold,
         color: PdfColors.white,
       ),
@@ -340,7 +340,7 @@ class TransactionPdfExporter {
           cell.toString(),
           maxLines: column == 1 ? 2 : 2,
           style: pw.TextStyle(
-            fontSize: amount ? 9 : 8.5,
+            fontSize: amount ? 12 : 11,
             fontWeight: amount || column == 1
                 ? pw.FontWeight.bold
                 : pw.FontWeight.normal,

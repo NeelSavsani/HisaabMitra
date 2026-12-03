@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:hisaabmitra/config/database_config.dart';
+import 'package:hisaabmitra/widgets/app_toast.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   const AddExpenseScreen({
@@ -82,17 +83,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   Future<void> _saveTransaction() async {
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || !amount.isFinite || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid amount to continue.')),
-      );
+      AppToast.show(context, 'Enter a valid amount to continue.');
       return;
     }
 
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to save this transaction.')),
-      );
+      AppToast.show(context, 'Sign in to save this transaction.');
       return;
     }
 
@@ -138,15 +135,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     } on FirebaseException catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save transaction: ${error.message ?? error.code}')),
+      AppToast.show(
+        context,
+        'Could not save transaction: ${error.message ?? error.code}',
       );
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save transaction: $error')),
-      );
+      AppToast.show(context, 'Could not save transaction: $error');
     }
   }
 

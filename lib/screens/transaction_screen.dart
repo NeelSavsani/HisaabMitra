@@ -14,6 +14,7 @@ import 'package:hisaabmitra/screens/transaction_detail_screen.dart';
 import 'package:hisaabmitra/screens/transaction_tile.dart';
 import 'package:hisaabmitra/screens/profile_screen.dart';
 import 'package:hisaabmitra/services/transaction_pdf_exporter.dart';
+import 'package:hisaabmitra/widgets/app_toast.dart';
 
 class TransactionScreen extends StatefulWidget {
   const TransactionScreen({super.key});
@@ -688,9 +689,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
         );
       }
       if (!mounted) return 'The download was interrupted.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PDF statement saved to Downloads.')),
-      );
+      AppToast.show(context, 'PDF statement saved to Downloads.');
       return null;
     } catch (error) {
       debugPrint('Could not export transaction statement: $error');

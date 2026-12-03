@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:hisaabmitra/screens/login_screen.dart';
 import 'package:hisaabmitra/services/auth_service.dart';
+import 'package:hisaabmitra/widgets/app_toast.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -40,11 +41,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _register() async {
     if (!_formKey.currentState!.validate() || _isRegistering) return;
     if (!isTermsAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the Terms and Conditions.'),
-        ),
-      );
+      AppToast.show(context, 'Please accept the Terms and Conditions.');
       return;
     }
 
@@ -76,8 +73,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message);
   }
 
   @override
