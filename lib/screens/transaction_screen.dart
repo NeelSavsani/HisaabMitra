@@ -13,6 +13,7 @@ import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/transaction_detail_screen.dart';
 import 'package:hisaabmitra/screens/transaction_tile.dart';
 import 'package:hisaabmitra/screens/profile_screen.dart';
+import 'package:hisaabmitra/screens/reports_screen.dart';
 import 'package:hisaabmitra/services/transaction_pdf_exporter.dart';
 import 'package:hisaabmitra/widgets/app_toast.dart';
 
@@ -275,6 +276,14 @@ class _TransactionScreenState extends State<TransactionScreen> {
       bottomNavigationBar: BottomMenuBar(
         selectedTab: BottomMenuTab.transactions,
         onHomeTap: () => Navigator.of(context).pop(),
+        onReportsTap: () => Navigator.of(context).push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => const ReportsScreen(),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (_, __, ___, child) => child,
+          ),
+        ),
         onProfileTap: () => Navigator.of(context).push(
           PageRouteBuilder<void>(
             pageBuilder: (_, __, ___) => const ProfileScreen(),

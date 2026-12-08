@@ -8,6 +8,7 @@ import 'package:hisaabmitra/config/database_config.dart';
 import 'package:hisaabmitra/screens/add_expense.dart';
 import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/transaction_screen.dart';
+import 'package:hisaabmitra/screens/reports_screen.dart';
 import 'package:hisaabmitra/screens/transaction_detail_screen.dart';
 import 'package:hisaabmitra/screens/transaction_tile.dart';
 import 'package:hisaabmitra/screens/profile_screen.dart';
@@ -58,6 +59,14 @@ class DashboardScreen extends StatelessWidget {
         onTransactionsTap: () => Navigator.of(context).push(
           PageRouteBuilder<void>(
             pageBuilder: (_, __, ___) => const TransactionScreen(),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (_, __, ___, child) => child,
+          ),
+        ),
+        onReportsTap: () => Navigator.of(context).push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => const ReportsScreen(),
             transitionDuration: Duration.zero,
             reverseTransitionDuration: Duration.zero,
             transitionsBuilder: (_, __, ___, child) => child,

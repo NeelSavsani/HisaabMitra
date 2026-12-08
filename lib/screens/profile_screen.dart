@@ -14,6 +14,7 @@ import 'package:hisaabmitra/screens/add_expense.dart';
 import 'package:hisaabmitra/screens/bottom_menu_bar.dart';
 import 'package:hisaabmitra/screens/edit_profile_screen.dart';
 import 'package:hisaabmitra/screens/transaction_screen.dart';
+import 'package:hisaabmitra/screens/reports_screen.dart';
 import 'package:hisaabmitra/screens/welcome_screen.dart';
 import 'package:hisaabmitra/services/biometric_lock_service.dart';
 import 'package:hisaabmitra/widgets/app_toast.dart';
@@ -271,6 +272,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         selectedTab: BottomMenuTab.profile,
         onHomeTap: () =>
             Navigator.of(context).popUntil((route) => route.isFirst),
+        onReportsTap: () => Navigator.of(context).push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => const ReportsScreen(),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (_, __, ___, child) => child,
+          ),
+        ),
         onTransactionsTap: () => Navigator.of(context).push(
           PageRouteBuilder<void>(
             pageBuilder: (_, __, ___) => const TransactionScreen(),
