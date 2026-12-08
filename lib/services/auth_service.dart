@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'package:hisaabmitra/config/database_config.dart';
 
@@ -30,6 +31,27 @@ class AuthService {
     final user = credential.user;
     if (user != null) await ensureProfile(user);
     return credential;
+  }
+
+  Future<UserCredential?> signInWithGoogle() async {
+    final googleSignIn = GoogleSignIn();
+    final account = await googleSignIn.signIn();
+    if (account == null) return null;
+
+    try {
+      final googleAuthentication = await account.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuthentication.accessToken,
+        idToken: googleAuthentication.idToken,
+      );
+      final userCredential = await _auth.signInWithCredential(credential);
+      final user = userCredential.user;
+      if (user != null) await ensureProfile(user);
+      return userCredential;
+    } catch (_) {
+      await googleSignIn.signOut();
+      rethrow;
+    }
   }
 
   Future<void> ensureProfile(User user) async {

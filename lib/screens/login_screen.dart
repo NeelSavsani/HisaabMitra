@@ -21,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool isPasswordVisible = false;
   bool _isSigningIn = false;
+  bool _isGoogleSigningIn = false;
 
   bool get _canSignIn =>
       RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(emailController.text.trim()) &&
@@ -42,6 +43,26 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) _showError('Unable to sign in. Please try again.');
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    if (_isSigningIn || _isGoogleSigningIn) return;
+    setState(() => _isGoogleSigningIn = true);
+    try {
+      final credential = await AuthService().signInWithGoogle();
+      if (credential == null || !mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
+    } on FirebaseAuthException catch (error) {
+      if (mounted) _showError(_authError(error));
+    } catch (error, stackTrace) {
+      debugPrint('Google sign-in failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) {
+        _showError('Google sign-in failed. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _isGoogleSigningIn = false);
     }
   }
 
@@ -299,9 +320,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: double.infinity,
                         height: 40,
                         child: OutlinedButton(
-                          onPressed: () {
-                            // TODO: Implement Google Sign-In.
-                          },
+                          onPressed: _isSigningIn || _isGoogleSigningIn
+                              ? null
+                              : _signInWithGoogle,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.black,
                             side: const BorderSide(
@@ -315,11 +336,21 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Image.asset(
-                                'assets/images/google.png',
-                                width: 20,
-                                height: 20,
-                              ),
+                              if (_isGoogleSigningIn)
+                                const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: primaryColor,
+                                  ),
+                                )
+                              else
+                                Image.asset(
+                                  'assets/images/google.png',
+                                  width: 20,
+                                  height: 20,
+                                ),
                               SizedBox(width: 3),
                               Text(
                                 'Continue with Google',

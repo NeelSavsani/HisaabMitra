@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "618505403235",
+    "firebase_url": "https://hisaabmitra-55925-default-rtdb.asia-southeast1.firebasedatabase.app",
     "project_id": "hisaabmitra-55925",
     "storage_bucket": "hisaabmitra-55925.firebasestorage.app"
   },
@@ -12,7 +13,20 @@
           "package_name": "com.example.hisaabmitra"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "618505403235-ahp14bgulmh1gm8i3d3qba5p02qpcn39.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.hisaabmitra",
+            "certificate_hash": "603ee083da9ed8a2c4f0b189511956595dfd477f"
+          }
+        },
+        {
+          "client_id": "618505403235-kpp99b5qjufdmijicovslfdoi8hac6pf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBWnhMUn6OBT6cOFt31QMkuvGj_BSzvVxg"
@@ -20,7 +34,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "618505403235-kpp99b5qjufdmijicovslfdoi8hac6pf.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "618505403235-f1ni9e8fuh46meht3f5mb237cftce5dd.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.hisaabmitra"
+              }
+            }
+          ]
         }
       }
     }

@@ -29,6 +29,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool isConfirmPasswordVisible = false;
   bool isTermsAccepted = false;
   bool _isRegistering = false;
+  bool _isGoogleSigningIn = false;
 
   bool get _canRegister =>
       nameController.text.trim().isNotEmpty &&
@@ -69,6 +70,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (mounted) _showError('Unable to save your profile. Please try again.');
     } finally {
       if (mounted) setState(() => _isRegistering = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    if (_isRegistering || _isGoogleSigningIn) return;
+    setState(() => _isGoogleSigningIn = true);
+    try {
+      final credential = await AuthService().signInWithGoogle();
+      if (credential == null || !mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
+    } on FirebaseAuthException catch (error) {
+      if (mounted) {
+        _showError(error.message ?? 'Google sign-in failed. Please try again.');
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Google sign-in failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) _showError('Google sign-in failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isGoogleSigningIn = false);
     }
   }
 
@@ -580,9 +601,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         width: double.infinity,
                         height: 39,
                         child: OutlinedButton(
-                          onPressed: () {
-                            // TODO: Implement Google Sign-In.
-                          },
+                          onPressed: _isRegistering || _isGoogleSigningIn
+                              ? null
+                              : _signInWithGoogle,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.black,
                             side: const BorderSide(
@@ -596,11 +617,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Image.asset(
-                                'assets/images/google.png',
-                                width: 18,
-                                height: 18,
-                              ),
+                              if (_isGoogleSigningIn)
+                                const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: primaryColor,
+                                  ),
+                                )
+                              else
+                                Image.asset(
+                                  'assets/images/google.png',
+                                  width: 18,
+                                  height: 18,
+                                ),
                               const SizedBox(width: 5),
                               const Text(
                                 'Continue with Google',

@@ -34,7 +34,9 @@ class _SplashScreenState extends State<SplashScreen>
     _controller.forward().then((_) async {
       if (!mounted) return;
 
-      final user = FirebaseAuth.instance.currentUser;
+      // Wait for Firebase to restore a persisted Google/email session before
+      // deciding whether this is a signed-out first launch.
+      final user = await FirebaseAuth.instance.authStateChanges().first;
       if (user != null) {
         try {
           await AuthService().ensureProfile(user);

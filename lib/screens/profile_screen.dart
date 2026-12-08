@@ -32,6 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String _currencyCode = 'INR';
   String _budgetCycle = '1st of month';
+  DateTime? _selectedBudgetCycleDate;
   String _languageCode = 'en';
   final bool _budgetAlert = false;
   bool _biometricLock = false;
@@ -158,13 +159,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  void _cycleValue(
-    String current,
-    List<String> values,
-    void Function(String) set,
-  ) {
-    final next = (values.indexOf(current) + 1) % values.length;
-    setState(() => set(values[next]));
+  Future<void> _chooseBudgetCycle() async {
+    final now = DateTime.now();
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: _selectedBudgetCycleDate ?? now,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2100),
+    );
+    if (pickedDate == null || !mounted) return;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    setState(() {
+      _selectedBudgetCycleDate = pickedDate;
+      _budgetCycle =
+          '${pickedDate.day} ${months[pickedDate.month - 1]} ${pickedDate.year}';
+    });
   }
 
   void _showMessage(String message) {
@@ -293,11 +315,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     title: 'Budget Cycle',
                     subtitle: 'Monthly reset & summary date',
                     value: _budgetCycle,
-                    onTap: () => _cycleValue(_budgetCycle, const [
-                      '1st of month',
-                      '15th of month',
-                      'Last day',
-                    ], (value) => _budgetCycle = value),
+                    onTap: _chooseBudgetCycle,
                   ),
                   _SettingRow(
                     icon: Icons.language_rounded,
