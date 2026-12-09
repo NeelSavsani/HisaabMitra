@@ -9,7 +9,7 @@ class PdfTransaction {
     required this.amount,
     required this.date,
     required this.id,
-    required this.category,
+    required this.title,
     required this.paymentMode,
   });
 
@@ -17,7 +17,7 @@ class PdfTransaction {
   final double amount;
   final DateTime date;
   final String id;
-  final String category;
+  final String title;
   final String paymentMode;
 }
 
@@ -284,7 +284,7 @@ class TransactionPdfExporter {
           (transaction) => <String>[
             '${_date(transaction.date)}\n${_time(transaction.date)}',
             transaction.id,
-            transaction.category,
+            transaction.title,
             transaction.paymentMode,
             '${transaction.type == 'income' ? '+' : '-'}${_money(transaction.amount)}',
           ],
@@ -294,7 +294,7 @@ class TransactionPdfExporter {
       headers: const [
         'DATE & TIME',
         'TRANSACTION ID',
-        'CATEGORY',
+        'TITLE',
         'PAYMENT MODE',
         'AMOUNT',
       ],
@@ -303,11 +303,11 @@ class TransactionPdfExporter {
         horizontalInside: pw.BorderSide(color: _rowDivider, width: 0.6),
       ),
       columnWidths: const {
-        0: pw.FlexColumnWidth(1.32),
-        1: pw.FlexColumnWidth(1.32),
-        2: pw.FlexColumnWidth(1.05),
-        3: pw.FlexColumnWidth(1.25),
-        4: pw.FlexColumnWidth(0.92),
+        0: pw.FlexColumnWidth(1.25),
+        1: pw.FlexColumnWidth(1.18),
+        2: pw.FlexColumnWidth(1.45),
+        3: pw.FlexColumnWidth(1.2),
+        4: pw.FlexColumnWidth(0.88),
       },
       defaultColumnWidth: const pw.FlexColumnWidth(),
       tableWidth: pw.TableWidth.max,
@@ -315,7 +315,7 @@ class TransactionPdfExporter {
       cellPadding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 10),
       headerAlignment: pw.Alignment.center,
       headerStyle: pw.TextStyle(
-        fontSize: 14,
+        fontSize: 12,
         fontWeight: pw.FontWeight.bold,
         color: PdfColors.white,
       ),
@@ -327,7 +327,7 @@ class TransactionPdfExporter {
       cellAlignments: const {
         0: pw.Alignment.centerLeft,
         1: pw.Alignment.center,
-        2: pw.Alignment.center,
+        2: pw.Alignment.centerLeft,
         3: pw.Alignment.center,
         4: pw.Alignment.centerRight,
       },
@@ -338,7 +338,7 @@ class TransactionPdfExporter {
         final amount = column == 4;
         return pw.Text(
           cell.toString(),
-          maxLines: column == 1 ? 2 : 2,
+          maxLines: column == 2 ? null : 2,
           style: pw.TextStyle(
             fontSize: amount ? 12 : 11,
             fontWeight: amount || column == 1

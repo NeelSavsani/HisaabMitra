@@ -674,7 +674,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                 amount: transaction.amount,
                 date: transaction.date,
                 id: transaction.id,
-                category: transaction.category,
+                title: transaction.title,
                 paymentMode: transaction.paymentMode,
               ),
             )

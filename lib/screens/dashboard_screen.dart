@@ -195,6 +195,15 @@ class DashboardScreen extends StatelessWidget {
                             backgroundColor: const Color(0xFF8078F9)
                                 .withValues(alpha: 0.3),
                             iconColor: const Color(0xFF8078F9),
+                            onTap : () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Category modification will be coming soon...'),
+                                  duration: Duration(seconds: 2),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
                           ),
                         ),
                         SizedBox(width: 12),
@@ -211,6 +220,15 @@ class DashboardScreen extends StatelessWidget {
                             backgroundColor: const Color(0xFFF6BA11)
                                 .withValues(alpha: 0.5),
                             iconColor: Colors.black,
+                            onTap: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Budget adding feature will come soon...'),
+                                  duration: Duration(seconds: 2),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
