@@ -1,14 +1,49 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hisaabmitra/screens/login_screen.dart';
 import 'package:hisaabmitra/screens/onboard_screen.dart';
 import 'package:hisaabmitra/screens/register_screen.dart';
+import 'package:hisaabmitra/services/auth_service.dart';
+import 'package:hisaabmitra/widgets/app_toast.dart';
 
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
   static const Color backgroundColor = Color(0xFFFDF9E8);
   static const Color primaryColor = Color(0xFF8078F9);
+
+  bool _isGoogleSigningIn = false;
+
+  Future<void> _signInWithGoogle() async {
+    if (_isGoogleSigningIn) return;
+    setState(() => _isGoogleSigningIn = true);
+    try {
+      final credential = await AuthService().signInWithGoogle();
+      if (credential == null || !mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
+    } on FirebaseAuthException catch (error) {
+      if (mounted) {
+        AppToast.show(
+          context,
+          error.message ?? 'Google sign-in failed. Please try again.',
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Google sign-in failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) {
+        AppToast.show(context, 'Google sign-in failed. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _isGoogleSigningIn = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -153,14 +188,7 @@ class WelcomeScreen extends StatelessWidget {
                     width: double.infinity,
                     height: 40,
                     child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const OnboardScreen(),
-                          ),
-                        );
-                      },
+                      onPressed: _isGoogleSigningIn ? null : _signInWithGoogle,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         foregroundColor: Colors.black,
