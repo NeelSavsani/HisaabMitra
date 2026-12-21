@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:hisaabmitra/config/database_config.dart';
+import 'package:hisaabmitra/services/category_service.dart';
 import 'package:hisaabmitra/widgets/app_toast.dart';
 
 class AddExpenseScreen extends StatefulWidget {
@@ -31,6 +32,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _isExpense = true;
   String _selectedCategory = 'Food';
   String _selectedPaymentMode = 'UPI';
+  List<UserCategory> _expenseCategories = CategoryService.expenseDefaults;
+  List<UserCategory> _incomeCategories = CategoryService.incomeDefaults;
+  String? _initialCategory;
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
   bool _hasReachedEnd = false;
@@ -39,6 +43,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   @override
   void initState() {
     super.initState();
+    _loadCategories();
     final data = widget.initialData;
     if (data == null) return;
 
@@ -48,21 +53,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     _isExpense = data['type']?.toString().toLowerCase() != 'income';
 
     final category = data['category']?.toString();
-    final expenseCategories = [
-      'Food', 'Groceries', 'Shopping', 'Travel',
-      'Bills', 'Medical', 'Entertainment', 'Other',
-    ];
-    final incomeCategories = [
-      'Salary', 'Groceries', 'Pocket Money', 'Investment',
-      'Rental', 'Business', 'Gift', 'Other',
-    ];
-    final availableCategories =
-        _isExpense ? expenseCategories : incomeCategories;
-    if (category != null && availableCategories.contains(category)) {
-      _selectedCategory = category;
-    } else {
-      _selectedCategory = _isExpense ? 'Food' : 'Salary';
-    }
+    _initialCategory = category;
+    _selectedCategory = category ?? (_isExpense ? 'Food' : 'Salary');
 
     const paymentModes = ['UPI', 'Cash', 'Card', 'Net Banking', 'Other'];
     final paymentMode = data['paymentMode']?.toString();
@@ -80,7 +72,34 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     }
   }
 
+  Future<void> _loadCategories() async {
+    try {
+      final results = await Future.wait([
+        CategoryService.load('expense'),
+        CategoryService.load('income'),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _expenseCategories = results[0];
+        _incomeCategories = results[1];
+        final categories = _isExpense ? _expenseCategories : _incomeCategories;
+        if (_initialCategory != null &&
+            categories.any((item) => item.name == _initialCategory)) {
+          _selectedCategory = _initialCategory!;
+        } else if (!categories.any((item) => item.name == _selectedCategory)) {
+          _selectedCategory = categories.isEmpty ? '' : categories.first.name;
+        }
+      });
+    } catch (error) {
+      debugPrint('Could not load user categories: $error');
+    }
+  }
+
   Future<void> _saveTransaction() async {
+    if (_selectedCategory.isEmpty) {
+      AppToast.show(context, 'Add a category before saving this transaction.');
+      return;
+    }
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || !amount.isFinite || amount <= 0) {
       AppToast.show(context, 'Enter a valid amount to continue.');
@@ -153,7 +172,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
     setState(() {
       _isExpense = isExpense;
-      _selectedCategory = isExpense ? 'Food' : 'Salary';
+      final categories = isExpense ? _expenseCategories : _incomeCategories;
+      _selectedCategory = categories.isEmpty ? '' : categories.first.name;
       _hasReachedEnd = false;
     });
   }
@@ -520,81 +540,27 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             crossAxisSpacing: 6,
                             mainAxisSpacing: 10,
                             childAspectRatio: 0.9,
-                            children: _isExpense ? [
-                              _CategoryOption(
-                                label: 'Food',
-                                icon: Icons.restaurant,
-                                selected: _selectedCategory == 'Food',
-                                onTap: () => setState(
-                                  () => _selectedCategory = 'Food',
-                                ),
-                              ),
-                              _CategoryOption(
-                                label: 'Groceries',
-                                icon: Icons.shopping_cart_outlined,
-                                selected: _selectedCategory == 'Groceries',
-                                onTap: () => setState(
-                                  () => _selectedCategory = 'Groceries',
-                                ),
-                              ),
-                              _CategoryOption(
-                                label: 'Shopping',
-                                icon: Icons.shopping_bag_outlined,
-                                selected: _selectedCategory == 'Shopping',
-                                onTap: () => setState(
-                                  () => _selectedCategory = 'Shopping',
-                                ),
-                              ),
-                              _CategoryOption(
-                                label: 'Travel',
-                                icon: Icons.directions_car_outlined,
-                                selected: _selectedCategory == 'Travel',
-                                onTap: () => setState(
-                                  () => _selectedCategory = 'Travel',
-                                ),
-                              ),
-                              _CategoryOption(
-                                label: 'Bills',
-                                icon: Icons.receipt_long_outlined,
-                                selected: _selectedCategory == 'Bills',
-                                onTap: () => setState(
-                                  () => _selectedCategory = 'Bills',
-                                ),
-                              ),
-                              _CategoryOption(
-                                label: 'Medical',
-                                icon: Icons.medical_services_outlined,
-                                selected: _selectedCategory == 'Medical',
-                                onTap: () => setState(
-                                  () => _selectedCategory = 'Medical',
-                                ),
-                              ),
-                              _CategoryOption(
-                                label: 'Entertainment',
-                                icon: Icons.movie_outlined,
-                                selected: _selectedCategory == 'Entertainment',
-                                onTap: () => setState(
-                                  () => _selectedCategory = 'Entertainment',
-                                ),
-                              ),
-                              _CategoryOption(
-                                label: 'Other',
-                                icon: Icons.more_horiz,
-                                selected: _selectedCategory == 'Other',
-                                onTap: () => setState(
-                                  () => _selectedCategory = 'Other',
-                                ),
-                              ),
-                            ] : [
-                              _CategoryOption(label: 'Salary', icon: Icons.payments_outlined, selected: _selectedCategory == 'Salary', selectedColor: _primaryColor, selectedForegroundColor: Colors.white, onTap: () => setState(() => _selectedCategory = 'Salary')),
-                              _CategoryOption(label: 'Groceries', icon: Icons.laptop_chromebook_outlined, selected: _selectedCategory == 'Groceries', selectedColor: _primaryColor, selectedForegroundColor: Colors.white, onTap: () => setState(() => _selectedCategory = 'Groceries')),
-                              _CategoryOption(label: 'Pocket Money', icon: Icons.groups_2_outlined, selected: _selectedCategory == 'Pocket Money', selectedColor: _primaryColor, selectedForegroundColor: Colors.white, onTap: () => setState(() => _selectedCategory = 'Pocket Money')),
-                              _CategoryOption(label: 'Investment', icon: Icons.trending_up, selected: _selectedCategory == 'Investment', selectedColor: _primaryColor, selectedForegroundColor: Colors.white, onTap: () => setState(() => _selectedCategory = 'Investment')),
-                              _CategoryOption(label: 'Rental', icon: Icons.house_outlined, selected: _selectedCategory == 'Rental', selectedColor: _primaryColor, selectedForegroundColor: Colors.white, onTap: () => setState(() => _selectedCategory = 'Rental')),
-                              _CategoryOption(label: 'Business', icon: Icons.storefront_outlined, selected: _selectedCategory == 'Business', selectedColor: _primaryColor, selectedForegroundColor: Colors.white, onTap: () => setState(() => _selectedCategory = 'Business')),
-                              _CategoryOption(label: 'Gift', icon: Icons.card_giftcard_outlined, selected: _selectedCategory == 'Gift', selectedColor: _primaryColor, selectedForegroundColor: Colors.white, onTap: () => setState(() => _selectedCategory = 'Gift')),
-                              _CategoryOption(label: 'Other', icon: Icons.more_horiz, selected: _selectedCategory == 'Other', selectedColor: _primaryColor, selectedForegroundColor: Colors.white, onTap: () => setState(() => _selectedCategory = 'Other')),
-                            ],
+                            children: (_isExpense
+                                    ? _expenseCategories
+                                    : _incomeCategories)
+                                .map(
+                                  (category) => _CategoryOption(
+                                    label: category.name,
+                                    icon: category.icon,
+                                    selected:
+                                        _selectedCategory == category.name,
+                                    selectedColor: _isExpense
+                                        ? _yellowColor
+                                        : _primaryColor,
+                                    selectedForegroundColor: _isExpense
+                                        ? Colors.black
+                                        : Colors.white,
+                                    onTap: () => setState(
+                                      () => _selectedCategory = category.name,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
                           ),
                         ],
                       ),

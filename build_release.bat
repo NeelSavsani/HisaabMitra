@@ -4,7 +4,7 @@ setlocal
 title Flutter Release APK Builder
 
 :: Set Flutter project path
-set "PROJECT=E:\Neel\Project\masterdocumentreader"
+set "PROJECT=E:\Neel\Project\hisaabmitra"
 
 :: Navigate to project directory
 cd /d "%PROJECT%"
@@ -16,7 +16,7 @@ if errorlevel 1 (
 )
 
 :: Sound configuration
-set "SOUND=%PROJECT%\sound"
+set "SOUND=%PROJECT%\sounds"
 set "PLAYER=%PROJECT%\play_sound.ps1"
 
 echo ========================================
