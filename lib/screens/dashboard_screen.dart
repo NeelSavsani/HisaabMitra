@@ -13,6 +13,7 @@ import 'package:hisaabmitra/screens/transaction_detail_screen.dart';
 import 'package:hisaabmitra/screens/transaction_tile.dart';
 import 'package:hisaabmitra/screens/profile_screen.dart';
 import 'package:hisaabmitra/screens/category_screen.dart';
+import 'package:hisaabmitra/screens/monthly_budget_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -202,7 +203,8 @@ class DashboardScreen extends StatelessWidget {
                                     const CategoryScreen(),
                                 transitionDuration: Duration.zero,
                                 reverseTransitionDuration: Duration.zero,
-                                transitionsBuilder: (_, __, ___, child) => child,
+                                transitionsBuilder: (_, __, ___, child) =>
+                                    child,
                               ),
                             ),
                           ),
@@ -221,15 +223,16 @@ class DashboardScreen extends StatelessWidget {
                             backgroundColor: const Color(0xFFF6BA11)
                                 .withValues(alpha: 0.5),
                             iconColor: Colors.black,
-                            onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Budget adding feature will come soon...'),
-                                  duration: Duration(seconds: 2),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
+                            onTap: () => Navigator.of(context).push(
+                              PageRouteBuilder<void>(
+                                pageBuilder: (_, __, ___) =>
+                                    const MonthlyBudgetScreen(),
+                                transitionDuration: Duration.zero,
+                                reverseTransitionDuration: Duration.zero,
+                                transitionsBuilder: (_, __, ___, child) =>
+                                    child,
+                              ),
+                            ),
                           ),
                         ),
                       ],
