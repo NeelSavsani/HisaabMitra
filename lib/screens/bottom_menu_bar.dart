@@ -20,10 +20,9 @@ class BottomMenuBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      left: false,
-      right: false,
+    return MediaQuery.removePadding(
+      context: context,
+      removeBottom: true,
       child: SizedBox(
         width: double.infinity,
         height: 84,
