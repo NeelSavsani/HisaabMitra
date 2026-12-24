@@ -35,7 +35,8 @@ class BottomMenuBar extends StatelessWidget {
                 Expanded(
                   child: _BottomMenuItem(
                     label: 'Home',
-                    icon: Icons.grid_view_rounded,
+                    icon: Icons.grid_view_outlined,
+                    selectedIcon: Icons.grid_view_rounded,
                     selected: selectedTab == BottomMenuTab.home,
                     onTap: onHomeTap,
                   ),
@@ -44,6 +45,7 @@ class BottomMenuBar extends StatelessWidget {
                   child: _BottomMenuItem(
                     label: 'Transactions',
                     icon: Icons.receipt_long_outlined,
+                    selectedIcon: Icons.receipt_long,
                     selected: selectedTab == BottomMenuTab.transactions,
                     onTap: onTransactionsTap,
                   ),
@@ -68,6 +70,7 @@ class BottomMenuBar extends StatelessWidget {
                   child: _BottomMenuItem(
                     label: 'Reports',
                     icon: Icons.analytics_outlined,
+                    selectedIcon: Icons.analytics,
                     selected: selectedTab == BottomMenuTab.reports,
                     onTap: onReportsTap,
                   ),
@@ -76,6 +79,7 @@ class BottomMenuBar extends StatelessWidget {
                   child: _BottomMenuItem(
                     label: 'Profile',
                     icon: Icons.account_circle_outlined,
+                    selectedIcon: Icons.account_circle,
                     selected: selectedTab == BottomMenuTab.profile,
                     onTap: onProfileTap,
                   ),
@@ -93,12 +97,14 @@ class _BottomMenuItem extends StatelessWidget {
   const _BottomMenuItem({
     required this.label,
     required this.icon,
+    required this.selectedIcon,
     required this.selected,
     this.onTap,
   });
 
   final String label;
   final IconData icon;
+  final IconData selectedIcon;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -110,7 +116,7 @@ class _BottomMenuItem extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 25, color: color),
+          Icon(selected ? selectedIcon : icon, size: 25, color: color),
           const SizedBox(height: 3),
           Flexible(
             child: FittedBox(

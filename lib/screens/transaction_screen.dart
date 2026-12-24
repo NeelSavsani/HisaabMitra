@@ -275,7 +275,8 @@ class _TransactionScreenState extends State<TransactionScreen> {
       ),
       bottomNavigationBar: BottomMenuBar(
         selectedTab: BottomMenuTab.transactions,
-        onHomeTap: () => Navigator.of(context).pop(),
+        onHomeTap: () =>
+            Navigator.of(context).popUntil((route) => route.isFirst),
         onReportsTap: () => Navigator.of(context).push(
           PageRouteBuilder<void>(
             pageBuilder: (_, __, ___) => const ReportsScreen(),
