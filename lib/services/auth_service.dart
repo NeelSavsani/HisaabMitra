@@ -35,6 +35,10 @@ class AuthService {
 
   Future<UserCredential?> signInWithGoogle() async {
     final googleSignIn = GoogleSignIn();
+    // Clear any cached Google account so the account picker is always shown.
+    try {
+      await googleSignIn.signOut();
+    } catch (_) {}
     final account = await googleSignIn.signIn();
     if (account == null) return null;
 
@@ -52,6 +56,13 @@ class AuthService {
       await googleSignIn.signOut();
       rethrow;
     }
+  }
+
+  Future<void> signOut() async {
+    await _auth.signOut();
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
   }
 
   Future<void> ensureProfile(User user) async {

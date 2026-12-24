@@ -268,15 +268,6 @@ class _MonthlyBudgetScreenState extends State<MonthlyBudgetScreen> {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
         centerTitle: true,
-        actions: [
-          TextButton(
-            onPressed: _isSaving ? null : _saveBudget,
-            child: const Text(
-              'Save',
-              style: TextStyle(color: _purple, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: _purple))

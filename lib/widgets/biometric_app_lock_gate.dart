@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'package:hisaabmitra/screens/login_screen.dart';
+import 'package:hisaabmitra/services/auth_service.dart';
 import 'package:hisaabmitra/services/biometric_lock_service.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -96,7 +97,7 @@ class _BiometricAppLockGateState extends State<BiometricAppLockGate>
         return;
       }
 
-      await FirebaseAuth.instance.signOut();
+      await AuthService().signOut();
       _verifiedUserId = null;
       _lockEnabled = false;
       if (!mounted) return;
@@ -108,7 +109,7 @@ class _BiometricAppLockGateState extends State<BiometricAppLockGate>
     } catch (_) {
       // Fail closed if the enabled lock cannot be checked or verified.
       if (_lockEnabled) {
-        await FirebaseAuth.instance.signOut();
+        await AuthService().signOut();
         _verifiedUserId = null;
         _lockEnabled = false;
         if (mounted) {

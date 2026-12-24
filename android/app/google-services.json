@@ -15,11 +15,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "618505403235-ahp14bgulmh1gm8i3d3qba5p02qpcn39.apps.googleusercontent.com",
+          "client_id": "618505403235-hvlg9c7fpc8u9i7v83b2b1haq329m2q0.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.example.hisaabmitra",
-            "certificate_hash": "603ee083da9ed8a2c4f0b189511956595dfd477f"
+            "certificate_hash": "2daa2b5d6982d096559f555f1a76e44d97daa879"
           }
         },
         {

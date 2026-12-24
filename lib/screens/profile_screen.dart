@@ -16,6 +16,7 @@ import 'package:hisaabmitra/screens/edit_profile_screen.dart';
 import 'package:hisaabmitra/screens/transaction_screen.dart';
 import 'package:hisaabmitra/screens/reports_screen.dart';
 import 'package:hisaabmitra/screens/welcome_screen.dart';
+import 'package:hisaabmitra/services/auth_service.dart';
 import 'package:hisaabmitra/services/biometric_lock_service.dart';
 import 'package:hisaabmitra/widgets/app_toast.dart';
 
@@ -223,7 +224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _logOut() async {
-    await FirebaseAuth.instance.signOut();
+    await AuthService().signOut();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()),

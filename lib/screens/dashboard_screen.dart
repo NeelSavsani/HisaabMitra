@@ -213,7 +213,7 @@ class DashboardScreen extends StatelessWidget {
                         Expanded(
                           flex: 2,
                           child: _QuickActionButton(
-                            label: 'Budgets',
+                            label: 'Budget',
                             labelStyle: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -579,7 +579,7 @@ class _MonthlyBudgetCard extends StatelessWidget {
                             gradient: LinearGradient(
                               colors: [Color(0xFFFFDD32), Color(0xFF8078F9)],
                             ),
-                            borderRadius: BorderRadius.all(Radius.circular(20)),
+                            borderRadius: BorderRadius.all(Radius.circular(500)),
                           ),
                         ),
                       ),
